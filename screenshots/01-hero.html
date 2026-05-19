@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>WEIMER CAPTURE — Screenshot 1: Hero</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    width: 1280px;
+    height: 800px;
+    background: linear-gradient(135deg, #f5f5f7 0%, #ebebf0 100%);
+    font-family: -apple-system, system-ui, sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+  }
+  
+  .scene {
+    display: flex;
+    align-items: center;
+    gap: 80px;
+    width: 100%;
+    max-width: 1160px;
+  }
+  
+  .left {
+    flex: 1;
+    color: #1d1d1f;
+  }
+  
+  .left .tagline {
+    font-size: 14px;
+    font-weight: 600;
+    color: #86868b;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+  }
+  
+  .left h1 {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 24px;
+    letter-spacing: -1px;
+  }
+  
+  .left .sub {
+    font-size: 18px;
+    color: #6e6e73;
+    line-height: 1.5;
+    margin-bottom: 32px;
+    max-width: 480px;
+  }
+  
+  .features {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  
+  .feat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+    color: #1d1d1f;
+  }
+  
+  .feat-dot {
+    width: 6px;
+    height: 6px;
+    background: #1d1d1f;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  
+  /* === POPUP MOCKUP === */
+  .popup {
+    width: 380px;
+    background: #f5f5f7;
+    padding: 16px;
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.05);
+    font-family: -apple-system, system-ui, sans-serif;
+    flex-shrink: 0;
+  }
+  
+  .popup h1 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1d1d1f;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 0 0 12px 0;
+  }
+  
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  .toggle {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    background: #1d1d1f;
+    border-radius: 22px;
+  }
+  .toggle::before {
+    content: "";
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    left: 19px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+  }
+  
+  .gear {
+    color: #86868b;
+    display: flex;
+    align-items: center;
+  }
+  
+  .info-box {
+    background: white;
+    border: 1px solid #e5e5e7;
+    color: #86868b;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  
+  .stats {
+    background: white;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  
+  .stat-item {
+    display: flex;
+    justify-content: space-between;
+    color: #86868b;
+  }
+  .stat-item strong { color: #1d1d1f; font-weight: 600; }
+  
+  .capture {
+    background: white;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  
+  .capture-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  
+  .platform {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    border: 1px solid #e5e5e7;
+  }
+  
+  .time { color: #86868b; font-size: 10px; }
+  
+  .messages-count { color: #86868b; }
+  .messages-count strong { color: #1d1d1f; font-weight: 600; }
+  
+  .url {
+    color: #86868b;
+    font-size: 10px;
+    margin-top: 4px;
+  }
+  
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  
+  .btn {
+    flex: 1;
+    padding: 10px 12px;
+    background: #1d1d1f;
+    color: white;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    text-align: center;
+  }
+  
+  .btn-secondary {
+    background: white;
+    color: #ff3b30;
+    border: 1px solid #d2d2d7;
+  }
+  
+  .brand-footer {
+    text-align: center;
+    padding: 4px 0 4px 0;
+    margin-top: 8px;
+    font-size: 11px;
+    color: #86868b;
+    font-style: italic;
+  }
+  .brand-footer a { color: #86868b; font-style: italic; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="scene">
+  
+  <div class="left">
+    <div class="tagline">WEIMER CAPTURE</div>
+    <h1>Never lose an AI chat again.</h1>
+    <p class="sub">
+      Automatically save your conversations with ChatGPT, Claude, Gemini, DeepSeek and Grok. Locally. No cloud, no tracking.
+    </p>
+    <div class="features">
+      <div class="feat"><span class="feat-dot"></span> Works on all major AI platforms</div>
+      <div class="feat"><span class="feat-dot"></span> 100% local storage in your browser</div>
+      <div class="feat"><span class="feat-dot"></span> Export everything as JSON anytime</div>
+      <div class="feat"><span class="feat-dot"></span> Free and open source</div>
+    </div>
+  </div>
+  
+  <div class="popup">
+    <h1>
+      WEIMER CAPTURE
+      <div class="header-actions">
+        <div class="toggle"></div>
+        <svg class="gear" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </div>
+    </h1>
+    
+    <div class="info-box">
+      Data is stored exclusively in your browser. No cloud upload, no transfer to third parties.
+    </div>
+    
+    <div class="stats">
+      <div class="stat-item"><span>Sessions</span> <strong>27</strong></div>
+      <div class="stat-item"><span>Messages</span> <strong>312</strong></div>
+      <div class="stat-item"><span>Storage</span> <strong>1.4 MB</strong></div>
+      <div class="stat-item"><span>Domains</span> <strong>4</strong></div>
+    </div>
+    
+    <div class="capture">
+      <div class="capture-header">
+        <span class="platform">claude</span>
+        <span class="time">Today, 4:32 PM</span>
+      </div>
+      <div class="messages-count">
+        <strong>8</strong> User · <strong>9</strong> Assistant
+      </div>
+      <div class="url">Project planning conversation</div>
+    </div>
+    
+    <div class="capture">
+      <div class="capture-header">
+        <span class="platform">chatgpt</span>
+        <span class="time">Today, 2:14 PM</span>
+      </div>
+      <div class="messages-count">
+        <strong>3</strong> User · <strong>3</strong> Assistant
+      </div>
+      <div class="url">React hooks debugging</div>
+    </div>
+    
+    <div class="capture">
+      <div class="capture-header">
+        <span class="platform">grok</span>
+        <span class="time">Yesterday, 11:08 AM</span>
+      </div>
+      <div class="messages-count">
+        <strong>5</strong> User · <strong>5</strong> Assistant
+      </div>
+      <div class="url">News summary discussion</div>
+    </div>
+    
+    <div class="actions">
+      <div class="btn">Export JSON</div>
+      <div class="btn btn-secondary">Clear all</div>
+    </div>
+    
+    <div class="brand-footer">
+      Useful software, nothing else — <a href="#">weimersoftware.com</a>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>WEIMER CAPTURE — Screenshot 2: Platform Settings</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    width: 1280px;
+    height: 800px;
+    background: linear-gradient(135deg, #f5f5f7 0%, #ebebf0 100%);
+    font-family: -apple-system, system-ui, sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+  }
+  
+  .caption {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    color: #1d1d1f;
+  }
+  .caption .tagline {
+    font-size: 14px;
+    font-weight: 600;
+    color: #86868b;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  .caption h2 {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    max-width: 520px;
+  }
+  .caption .sub {
+    font-size: 16px;
+    color: #6e6e73;
+    line-height: 1.5;
+    margin-top: 16px;
+    max-width: 460px;
+  }
+  
+  /* Settings card */
+  .settings {
+    width: 720px;
+    background: #f5f5f7;
+    padding: 20px;
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.05);
+    margin-left: 540px;
+  }
+  
+  .settings h1 {
+    font-size: 24px;
+    font-weight: 600;
+    color: #1d1d1f;
+    margin-bottom: 8px;
+  }
+  .settings .subtitle {
+    color: #86868b;
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+  
+  .info-card {
+    background: white;
+    border: 1px solid #e5e5e7;
+    color: #86868b;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+  
+  .card {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  
+  .card h2 {
+    font-size: 15px;
+    color: #1d1d1f;
+    font-weight: 600;
+    margin: 0 0 16px 0;
+  }
+  
+  .domain {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid #e5e5e7;
+  }
+  .domain:last-child { border-bottom: none; }
+  .domain-info { flex: 1; }
+  .domain-name { font-weight: 500; font-size: 14px; color: #1d1d1f; }
+  .domain-url { color: #86868b; font-size: 12px; margin-top: 2px; }
+  
+  .toggle-mini {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 22px;
+    flex-shrink: 0;
+  }
+  .toggle-mini.on { background: #1d1d1f; }
+  .toggle-mini.off { background: #d2d2d7; }
+  .toggle-mini::before {
+    content: "";
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    bottom: 3px;
+    background: white;
+    border-radius: 50%;
+  }
+  .toggle-mini.on::before { left: 19px; }
+  .toggle-mini.off::before { left: 3px; }
+  
+  .trash {
+    color: #86868b;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="caption">
+  <div class="tagline">SETTINGS · PLATFORMS</div>
+  <h2>Choose what to capture.</h2>
+  <p class="sub">Enable any AI platform with a single toggle. Add custom domains. Remove what you don't need.</p>
+</div>
+
+<div class="settings">
+  <h1>WEIMER CAPTURE</h1>
+  <div class="subtitle">Choose which sites should have their chats captured.</div>
+  
+  <div class="info-card">
+    Data is stored exclusively in your browser. No cloud upload, no transfer to third parties.
+  </div>
+  
+  <div class="card">
+    <h2>AI Platforms</h2>
+    
+    <div class="domain">
+      <div class="domain-info">
+        <div class="domain-name">ChatGPT</div>
+        <div class="domain-url">chatgpt.com</div>
+      </div>
+      <div class="toggle-mini on"></div>
+      <div class="trash">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+    </div>
+    
+    <div class="domain">
+      <div class="domain-info">
+        <div class="domain-name">Claude</div>
+        <div class="domain-url">claude.ai</div>
+      </div>
+      <div class="toggle-mini on"></div>
+      <div class="trash">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+    </div>
+    
+    <div class="domain">
+      <div class="domain-info">
+        <div class="domain-name">DeepSeek</div>
+        <div class="domain-url">chat.deepseek.com</div>
+      </div>
+      <div class="toggle-mini on"></div>
+      <div class="trash">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+    </div>
+    
+    <div class="domain">
+      <div class="domain-info">
+        <div class="domain-name">Gemini</div>
+        <div class="domain-url">gemini.google.com</div>
+      </div>
+      <div class="toggle-mini off"></div>
+      <div class="trash">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+    </div>
+    
+    <div class="domain">
+      <div class="domain-info">
+        <div class="domain-name">Grok</div>
+        <div class="domain-url">grok.com</div>
+      </div>
+      <div class="toggle-mini on"></div>
+      <div class="trash">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

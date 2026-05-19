@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>WEIMER CAPTURE — Screenshot 3: Storage Limit</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    width: 1280px;
+    height: 800px;
+    background: linear-gradient(135deg, #f5f5f7 0%, #ebebf0 100%);
+    font-family: -apple-system, system-ui, sans-serif;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60px;
+  }
+  
+  .caption {
+    position: absolute;
+    top: 60px;
+    left: 60px;
+    color: #1d1d1f;
+  }
+  .caption .tagline {
+    font-size: 14px;
+    font-weight: 600;
+    color: #86868b;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  .caption h2 {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    max-width: 520px;
+  }
+  .caption .sub {
+    font-size: 16px;
+    color: #6e6e73;
+    line-height: 1.5;
+    margin-top: 16px;
+    max-width: 460px;
+  }
+  
+  .settings {
+    width: 720px;
+    background: #f5f5f7;
+    padding: 20px;
+    border-radius: 16px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.05);
+    margin-left: 540px;
+  }
+  
+  .card {
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  
+  .card h2 {
+    font-size: 15px;
+    color: #1d1d1f;
+    font-weight: 600;
+    margin: 0 0 4px 0;
+  }
+  
+  .card-hint {
+    color: #86868b;
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  
+  .limit-options {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin: 0 0 24px 0;
+  }
+  
+  .limit-option {
+    padding: 12px 8px;
+    text-align: center;
+    background: #f5f5f7;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1d1d1f;
+  }
+  .limit-option.selected {
+    background: #1d1d1f;
+    color: white;
+  }
+  
+  .progress-wrap { margin: 0 0 20px 0; }
+  
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #86868b;
+    margin-bottom: 8px;
+  }
+  
+  .progress-bar {
+    height: 6px;
+    background: #f5f5f7;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  
+  .progress-fill {
+    height: 100%;
+    background: #1d1d1f;
+    width: 64%;
+  }
+  
+  .behavior-options {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #e5e5e7;
+  }
+  
+  .behavior-options h3 {
+    font-size: 13px;
+    margin: 0 0 12px 0;
+    color: #1d1d1f;
+    font-weight: 600;
+  }
+  
+  .behavior-option {
+    display: flex;
+    align-items: flex-start;
+    padding: 10px 0;
+  }
+  
+  .radio {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid #d2d2d7;
+    border-radius: 50%;
+    margin: 2px 12px 0 0;
+    flex-shrink: 0;
+    position: relative;
+    background: white;
+  }
+  .radio.selected {
+    border-color: #1d1d1f;
+  }
+  .radio.selected::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 9px;
+    height: 9px;
+    background: #1d1d1f;
+    border-radius: 50%;
+  }
+  
+  .behavior-text strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1d1d1f;
+  }
+  .behavior-text span {
+    font-size: 12px;
+    color: #86868b;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<div class="caption">
+  <div class="tagline">SETTINGS · STORAGE</div>
+  <h2>You set the limit.</h2>
+  <p class="sub">Decide how much space the extension can use. Choose whether to pause when full or rotate out the oldest captures.</p>
+</div>
+
+<div class="settings">
+  <div class="card">
+    <h2>Storage Limit</h2>
+    <div class="card-hint">How much local storage may the extension use at most?</div>
+    
+    <div class="limit-options">
+      <div class="limit-option">5 MB</div>
+      <div class="limit-option selected">10 MB</div>
+      <div class="limit-option">25 MB</div>
+      <div class="limit-option">50 MB</div>
+      <div class="limit-option">∞</div>
+    </div>
+    
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>6.4 MB of 10 MB</span>
+        <span>64%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill"></div>
+      </div>
+    </div>
+    
+    <div class="behavior-options">
+      <h3>When limit is reached</h3>
+      <div class="behavior-option">
+        <div class="radio selected"></div>
+        <div class="behavior-text">
+          <strong>Pause capturing</strong>
+          <span>New chats will no longer be captured. Nothing is lost.</span>
+        </div>
+      </div>
+      <div class="behavior-option">
+        <div class="radio"></div>
+        <div class="behavior-text">
+          <strong>Auto-delete oldest</strong>
+          <span>Old captures get overwritten. Unexported data will be lost.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
