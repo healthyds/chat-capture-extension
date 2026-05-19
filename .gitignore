@@ -1,0 +1,16 @@
+# Ignore macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Ignore editor files
+.vscode/
+.idea/
+*.swp
+*~
+
+# Ignore build artifacts
+*.zip
+
+# Ignore generated preview files (regenerate from icon.svg)
+icon-preview.svg

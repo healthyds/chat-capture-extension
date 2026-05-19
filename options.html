@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>WEIMER CAPTURE — Settings</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, system-ui, sans-serif;
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #f5f5f7;
+      color: #1d1d1f;
+    }
+    h1 { font-size: 24px; margin-bottom: 8px; font-weight: 600; }
+    h2 { font-size: 15px; margin: 0 0 16px 0; color: #1d1d1f; font-weight: 600; }
+    h3 { font-size: 13px; margin: 0 0 10px 0; color: #1d1d1f; font-weight: 600; }
+    .subtitle { color: #86868b; margin-bottom: 24px; font-size: 14px; }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .card-hint {
+      color: #86868b;
+      font-size: 13px;
+      margin: -8px 0 16px 0;
+    }
+
+    /* === Toggle (wiederverwendbar) === */
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #d2d2d7;
+      border-radius: 22px;
+      transition: 0.2s;
+    }
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .toggle-slider {
+      background-color: #1d1d1f;
+    }
+    .toggle input:checked + .toggle-slider:before {
+      transform: translateX(16px);
+    }
+
+    /* === Domain-Liste === */
+    .domain {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 0;
+      border-bottom: 1px solid #e5e5e7;
+    }
+    .domain:last-child { border-bottom: none; }
+    .domain:first-child { padding-top: 4px; }
+    .domain-info { flex: 1; min-width: 0; }
+    .domain-name { font-weight: 500; font-size: 14px; color: #1d1d1f; }
+    .domain-url { color: #86868b; font-size: 12px; margin-top: 2px; }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      color: #86868b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, background 0.15s;
+    }
+    .icon-btn:hover {
+      color: #ff3b30;
+      background: #fdf0f0;
+    }
+    .icon-btn svg { display: block; }
+
+    /* === Custom-Domain Input === */
+    .custom-domain {
+      display: flex;
+      gap: 8px;
+    }
+    .custom-domain input {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid #d2d2d7;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .custom-domain input:focus {
+      border-color: #1d1d1f;
+    }
+    .custom-domain button {
+      padding: 9px 16px;
+      background: #1d1d1f;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 13px;
+    }
+    .custom-domain button:hover { background: #000; }
+
+    /* === Info-Box (dezent) === */
+    .info-box {
+      background: white;
+      border: 1px solid #e5e5e7;
+      color: #86868b;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    /* === Limit-Auswahl === */
+    .limit-options {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 0 0 20px 0;
+    }
+    .limit-option { position: relative; }
+    .limit-option input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .limit-option label {
+      display: block;
+      padding: 10px 8px;
+      text-align: center;
+      background: #f5f5f7;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #1d1d1f;
+      transition: all 0.15s;
+    }
+    .limit-option label:hover { background: #ebebf0; }
+    .limit-option input:checked + label {
+      background: #1d1d1f;
+      color: white;
+    }
+
+    .progress-wrap { margin: 0 0 4px 0; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #86868b;
+      margin-bottom: 6px;
+    }
+    .progress-bar {
+      height: 6px;
+      background: #f5f5f7;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: #1d1d1f;
+      transition: width 0.3s, background-color 0.3s;
+    }
+    .progress-fill.warning { background: #ff9500; }
+    .progress-fill.danger { background: #ff3b30; }
+
+    .behavior-options {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid #e5e5e7;
+    }
+    .behavior-option {
+      display: flex;
+      align-items: flex-start;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+    .behavior-option input[type="radio"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid #d2d2d7;
+      border-radius: 50%;
+      margin: 1px 12px 0 0;
+      flex-shrink: 0;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.15s;
+      background: white;
+    }
+    .behavior-option input[type="radio"]:hover {
+      border-color: #86868b;
+    }
+    .behavior-option input[type="radio"]:checked {
+      border-color: #1d1d1f;
+    }
+    .behavior-option input[type="radio"]:checked::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 9px;
+      height: 9px;
+      background: #1d1d1f;
+      border-radius: 50%;
+    }
+    .behavior-text strong { display: block; font-size: 13px; font-weight: 500; }
+    .behavior-text span { font-size: 12px; color: #86868b; line-height: 1.4; }
+
+    /* === Stats === */
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+    }
+    .stat {
+      text-align: center;
+      padding: 14px;
+      background: #f5f5f7;
+      border-radius: 8px;
+    }
+    .stat-value {
+      font-size: 22px;
+      font-weight: 600;
+      color: #1d1d1f;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: #86868b;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-top: 2px;
+    }
+
+    /* === Restore-Link === */
+    .restore-link {
+      background: none;
+      border: none;
+      color: #1d1d1f;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 0;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .restore-link:hover { opacity: 0.7; }
+
+    .empty-hint {
+      color: #86868b;
+      font-size: 13px;
+      padding: 8px 0;
+    }
+    
+    /* === Brand Footer === */
+    .brand {
+      text-align: center;
+      padding: 24px 0 8px 0;
+      font-size: 13px;
+      color: #86868b;
+      font-style: italic;
+    }
+    .brand a {
+      color: #86868b;
+      text-decoration: none;
+      font-style: italic;
+    }
+    .brand a:hover {
+      color: #1d1d1f;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+  <h1>WEIMER CAPTURE</h1>
+  <div class="subtitle">Choose which sites should have their chats captured.</div>
+
+  <div class="info-box">
+    Data is stored exclusively in your browser. No cloud upload, no transfer to third parties.
+  </div>
+
+  <div class="card">
+    <h2>AI Platforms</h2>
+    <div id="presetDomains"></div>
+  </div>
+
+  <div class="card">
+    <h2>Add custom domain</h2>
+    <div class="custom-domain">
+      <input type="text" id="customDomainInput" placeholder="e.g. example-ai.com">
+      <button id="addCustomBtn">Add</button>
+    </div>
+    <div id="customDomains" style="margin-top: 8px;"></div>
+  </div>
+
+  <div class="card" id="restoreSection" style="display:none;"></div>
+
+  <div class="card">
+    <h2>Storage Limit</h2>
+    <div class="card-hint">How much local storage may the extension use at most?</div>
+    
+    <div class="limit-options">
+      <div class="limit-option">
+        <input type="radio" name="limit" id="limit-5" value="5">
+        <label for="limit-5">5 MB</label>
+      </div>
+      <div class="limit-option">
+        <input type="radio" name="limit" id="limit-10" value="10">
+        <label for="limit-10">10 MB</label>
+      </div>
+      <div class="limit-option">
+        <input type="radio" name="limit" id="limit-25" value="25">
+        <label for="limit-25">25 MB</label>
+      </div>
+      <div class="limit-option">
+        <input type="radio" name="limit" id="limit-50" value="50">
+        <label for="limit-50">50 MB</label>
+      </div>
+      <div class="limit-option">
+        <input type="radio" name="limit" id="limit-0" value="0">
+        <label for="limit-0">∞</label>
+      </div>
+    </div>
+    
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span id="progressText">0 KB of 10 MB</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+      </div>
+    </div>
+    
+    <div class="behavior-options">
+      <h3>When limit is reached</h3>
+      <label class="behavior-option">
+        <input type="radio" name="behavior" value="pause" checked>
+        <div class="behavior-text">
+          <strong>Pause capturing</strong>
+          <span>New chats will no longer be captured. Nothing is lost.</span>
+        </div>
+      </label>
+      <label class="behavior-option">
+        <input type="radio" name="behavior" value="fifo">
+        <div class="behavior-text">
+          <strong>Auto-delete oldest</strong>
+          <span>Old captures get overwritten. Unexported data will be lost.</span>
+        </div>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Statistics</h2>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value" id="totalCaptures">0</div>
+        <div class="stat-label">Sessions</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="totalMessages">0</div>
+        <div class="stat-label">Messages</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value" id="storageSize">0 KB</div>
+        <div class="stat-label">Storage</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="brand">
+    Useful software, nothing else — <a href="https://weimersoftware.com" target="_blank" rel="noopener">weimersoftware.com</a>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>
