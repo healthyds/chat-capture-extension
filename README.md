@@ -35,6 +35,13 @@ Coming soon.
 4. Select this folder
 5. The extension icon will appear in your toolbar
 
+## Contributing
+
+Issues and pull requests are welcome:  
+https://github.com/weimersoftware/weimer-capture-extension
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
 ## Usage
 
 After installation:

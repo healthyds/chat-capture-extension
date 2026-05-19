@@ -73,10 +73,11 @@ You can revoke any permission at any time from Chrome's settings.
 
 OPEN AND HONEST
 
-This extension is part of WEIMER Software, a small operation focused on building useful software, nothing else. It's free. It will stay free. If it ever changes, it'll be obvious and announced.
+This extension is part of WEIMER Software, a small operation focused on building useful software, nothing else. It's free. It will stay free. The full source code is open and inspectable on GitHub — verify the privacy claims for yourself.
 
 Website: https://weimersoftware.com
-Source / Issues: see homepage
+Source code: https://github.com/weimersoftware/weimer-capture-extension
+Issues / requests: https://github.com/weimersoftware/weimer-capture-extension/issues
 ```
 
 ## Category
@@ -139,7 +140,11 @@ WEIMER CAPTURE has a single purpose: to automatically save the user's conversati
 https://weimersoftware.com/privacy-weimer-capture
 ```
 
-You'll need to host the contents of `PRIVACY.md` at this URL before submission.
+You'll need to host the contents of `PRIVACY.md` at this URL before submission. Alternatively, link to the privacy policy on GitHub:
+```
+https://github.com/weimersoftware/weimer-capture-extension/blob/main/PRIVACY.md
+```
+A hosted page on your domain looks more professional, but the GitHub URL works for review.
 
 ## Support Email
 

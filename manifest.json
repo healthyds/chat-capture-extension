@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Save and archive your AI chat conversations locally. Never lose a chat with ChatGPT, Claude, Gemini, DeepSeek or Grok again.",
   "author": "WEIMER Software",
-  "homepage_url": "https://weimersoftware.com",
+  "homepage_url": "https://github.com/weimersoftware/weimer-capture-extension",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
