@@ -1,4 +1,4 @@
-// WEIMER CAPTURE - Content Script v1.0
+// orgmem Capture - Content Script v1.0
 // Local-only capture. No network requests, no third parties.
 
 (function() {
@@ -9,7 +9,7 @@
   let saveErrorShown = false;
 
   function log(...args) {
-    console.log('[WEIMER]', ...args);
+    console.log('[orgmem Capture]', ...args);
   }
 
   function detectPlatform() {
@@ -406,7 +406,7 @@
         log(`Moved ${oldKey} to ${newKey}`);
       }
     } catch (e) {
-      console.error('[WEIMER] Legacy key migration failed:', e);
+      console.error('[orgmem Capture] Legacy key migration failed:', e);
     }
   }
 
@@ -444,7 +444,7 @@
         }
       }
     } catch (e) {
-      if (chrome.runtime?.id) console.error('[WEIMER] Storage check failed:', e);
+      if (chrome.runtime?.id) console.error('[orgmem Capture] Storage check failed:', e);
       return;
     }
     
@@ -524,7 +524,7 @@
    */
   async function reportSaveError(e) {
     const message = (e && e.message) || String(e);
-    console.error('[WEIMER] Save failed:', message);
+    console.error('[orgmem Capture] Save failed:', message);
     saveErrorShown = true;
     try {
       await chrome.storage.local.set({
@@ -573,8 +573,8 @@
 
   // Live observation
   const observer = new MutationObserver(() => {
-    clearTimeout(window.weimerCaptureDebounce);
-    window.weimerCaptureDebounce = setTimeout(captureAndStore, 1500);
+    clearTimeout(window.orgmemCaptureDebounce);
+    window.orgmemCaptureDebounce = setTimeout(captureAndStore, 1500);
   });
 
   observer.observe(document.body, {
@@ -582,7 +582,7 @@
     subtree: true
   });
 
-  window.weimerDebug = {
+  window.orgmemCaptureDebug = {
     capture: captureAndStore,
     extract: extractMessages,
     info: getConversationInfo,

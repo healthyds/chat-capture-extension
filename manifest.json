@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "WEIMER CAPTURE",
+  "name": "orgmem Capture",
   "version": "1.0.0",
   "description": "Save and archive your AI chat conversations locally. Never lose a chat with ChatGPT, Claude, Gemini, DeepSeek or Grok again.",
-  "author": "WEIMER Software",
-  "homepage_url": "https://github.com/weimersoftware/weimer-capture-extension",
+  "author": "healthyds",
+  "homepage_url": "https://github.com/healthyds/chat-capture-extension",
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
@@ -27,7 +27,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "WEIMER CAPTURE",
+    "default_title": "orgmem Capture",
     "default_icon": {
       "16": "icon-16.png",
       "32": "icon-32.png",

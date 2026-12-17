@@ -1,4 +1,4 @@
-// WEIMER CAPTURE - Options Page v1.0
+// orgmem Capture - Options Page v1.0
 
 // Escape text before it goes into an HTML template.
 function escapeHtml(value) {

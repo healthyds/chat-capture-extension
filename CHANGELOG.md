@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to WEIMER CAPTURE will be documented in this file.
+All notable changes to orgmem Capture will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Gemini extractor that reads each turn from Gemini's `user-query` and `model-response` elements. Gemini used to rely on the copy-button guesswork. If those elements are missing, it falls back to the old way.
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
+
+### Changed
+- Renamed from WEIMER CAPTURE to orgmem Capture, an independent fork of [weimersoftware/weimer-capture-extension](https://github.com/weimersoftware/weimer-capture-extension). Links now point to this repository, and the export file is now `orgmem-captures-<date>.json`.
+- New toolbar icon: a white chat bubble with a download arrow on a blue tile, easy to see on light and dark toolbars. The badge uses the same blue.
+- The console log prefix is now `[orgmem Capture]`.
 
 ### Security
 - The popup put each chat's page title into its HTML unescaped, so a site could add markup (for example an image that loads from elsewhere) to the popup through its title. Titles, platform names and domain names are now escaped in the popup and settings page.

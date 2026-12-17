@@ -1,11 +1,11 @@
-# Chrome Web Store Listing — WEIMER CAPTURE
+# Chrome Web Store Listing — orgmem Capture
 
 ## Store Title (max 45 chars)
 
 ```
-WEIMER CAPTURE — Save AI chats locally
+orgmem Capture: Save AI chats locally
 ```
-(38 chars ✓)
+(37 chars ✓)
 
 ## Short Description (max 132 chars)
 
@@ -19,7 +19,7 @@ Save and archive your ChatGPT, Claude, Gemini, DeepSeek and Grok conversations l
 ```
 Never lose another AI chat.
 
-WEIMER CAPTURE automatically saves your conversations from the major AI platforms — ChatGPT, Claude, DeepSeek, Gemini, Grok — locally in your browser. No account, no cloud, no third parties. Just a clean local archive of everything you've talked about.
+orgmem Capture automatically saves your conversations from the major AI platforms — ChatGPT, Claude, DeepSeek, Gemini, Grok — locally in your browser. No account, no cloud, no third parties. Just a clean local archive of everything you've talked about.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -44,7 +44,7 @@ HOW IT WORKS
 
 PRIVACY (the most important part)
 
-WEIMER CAPTURE makes zero network requests. All captures are stored in your browser's local storage, scoped to your device. There is no cloud sync, no analytics, no telemetry, no tracking. The developer has no access to your data and no way to see what you've captured. Read the full privacy policy at weimersoftware.com.
+orgmem Capture makes zero network requests. All captures are stored in your browser's local storage, scoped to your device. There is no cloud sync, no analytics, no telemetry, no tracking. The developer has no access to your data and no way to see what you've captured. Read the full privacy policy on GitHub.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -73,11 +73,10 @@ You can revoke any permission at any time from Chrome's settings.
 
 OPEN AND HONEST
 
-This extension is part of WEIMER Software, a small operation focused on building useful software, nothing else. It's free. It will stay free. The full source code is open and inspectable on GitHub — verify the privacy claims for yourself.
+orgmem Capture is free and open source under the MIT license. The full source code is open and inspectable on GitHub, so you can verify the privacy claims for yourself.
 
-Website: https://weimersoftware.com
-Source code: https://github.com/weimersoftware/weimer-capture-extension
-Issues / requests: https://github.com/weimersoftware/weimer-capture-extension/issues
+Source code: https://github.com/healthyds/chat-capture-extension
+Issues / requests: https://github.com/healthyds/chat-capture-extension/issues
 ```
 
 ## Category
@@ -105,15 +104,15 @@ ai chat, chatgpt, claude, deepseek, gemini, grok, archive, save, export, backup,
 ## Promo Tile (optional, 440x280)
 
 - Black background
-- White WEIMER CAPTURE wordmark
-- Tagline: "Useful software, nothing else."
+- White orgmem Capture wordmark
+- Tagline: "Save AI chats locally."
 
 ## Single Purpose Description
 
 (Chrome Web Store now requires a "single purpose" statement)
 
 ```
-WEIMER CAPTURE has a single purpose: to automatically save the user's conversations from supported AI chat platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok, and user-added custom domains) into the user's own local browser storage, so that the user has a personal archive of their AI conversations. The extension does not transmit captured data anywhere; all data remains in chrome.storage.local on the user's device.
+orgmem Capture has a single purpose: to automatically save the user's conversations from supported AI chat platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok, and user-added custom domains) into the user's own local browser storage, so that the user has a personal archive of their AI conversations. The extension does not transmit captured data anywhere; all data remains in chrome.storage.local on the user's device.
 ```
 
 ## Justification for Permissions
@@ -137,14 +136,8 @@ WEIMER CAPTURE has a single purpose: to automatically save the user's conversati
 (Required field in store submission)
 
 ```
-https://weimersoftware.com/privacy-weimer-capture
+https://github.com/healthyds/chat-capture-extension/blob/main/PRIVACY.md
 ```
-
-You'll need to host the contents of `PRIVACY.md` at this URL before submission. Alternatively, link to the privacy policy on GitHub:
-```
-https://github.com/weimersoftware/weimer-capture-extension/blob/main/PRIVACY.md
-```
-A hosted page on your domain looks more professional, but the GitHub URL works for review.
 
 ## Support Email
 
