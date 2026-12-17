@@ -1,5 +1,13 @@
 // WEIMER CAPTURE - Popup v1.0
 
+// Escape text before it goes into an HTML template.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+
 async function loadToggleState() {
   const r = await chrome.storage.local.get(['captureEnabled', 'limitReached', 'lastSaveError']);
   // Default: ON (if never set)
@@ -68,19 +76,19 @@ async function loadCaptures() {
   
   container.innerHTML = captures.map(c => {
     const date = new Date(c.timestamp).toLocaleString('en-US');
-    const platformClass = `platform-${c.platform}`;
+    const platformClass = `platform-${String(c.platform).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     const u = c.userMessages || 0;
     const a = c.assistantMessages || 0;
     return `
       <div class="capture">
         <div class="capture-header">
-          <span class="platform ${platformClass}">${c.platform}</span>
+          <span class="platform ${platformClass}">${escapeHtml(c.platform)}</span>
           <span class="time">${date}</span>
         </div>
         <div class="messages-count">
           <strong>${u}</strong> User · <strong>${a}</strong> Assistant
         </div>
-        <div class="url">${c.title || c.url}</div>
+        <div class="url">${escapeHtml(c.title || c.url)}</div>
       </div>
     `;
   }).join('');

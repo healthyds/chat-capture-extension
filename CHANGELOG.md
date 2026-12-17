@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
 
+### Security
+- The popup put each chat's page title into its HTML unescaped, so a site could add markup (for example an image that loads from elsewhere) to the popup through its title. Titles, platform names and domain names are now escaped in the popup and settings page.
+
 ## [1.0.0] — 2026-05-19
 
 ### First public release

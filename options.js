@@ -1,5 +1,12 @@
 // WEIMER CAPTURE - Options Page v1.0
 
+// Escape text before it goes into an HTML template.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
 const PRESET_DOMAINS = [
   { name: 'ChatGPT', url: 'chatgpt.com', pattern: 'https://chatgpt.com/*' },
   { name: 'Claude', url: 'claude.ai', pattern: 'https://claude.ai/*' },
@@ -95,8 +102,8 @@ function createDomainRow(domain, enabled, type = 'preset') {
   
   row.innerHTML = `
     <div class="domain-info">
-      <div class="domain-name">${domain.name}</div>
-      <div class="domain-url">${domain.url}</div>
+      <div class="domain-name">${escapeHtml(domain.name)}</div>
+      <div class="domain-url">${escapeHtml(domain.url)}</div>
     </div>
     <label class="toggle">
       <input type="checkbox" id="${toggleId}" ${enabled ? 'checked' : ''}>
@@ -182,7 +189,7 @@ async function renderRestoreSection() {
   
   container.innerHTML = `
     <h2>Removed platforms</h2>
-    <div class="card-hint">Hidden: ${list}</div>
+    <div class="card-hint">Hidden: ${escapeHtml(list)}</div>
     <button id="restorePresetsBtn" class="restore-link">Restore default platforms</button>
   `;
   
