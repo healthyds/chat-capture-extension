@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A partly loaded or scrolled page could replace a fuller capture of the same chat with fewer messages. A shorter view whose messages all match the saved ones (from the start or the end) is now skipped; an edited chat still replaces it.
 - On custom domains, the copy-button extractor's alignment check could never run, because the button-count check always decided first. A user message with three or more buttons was read as the assistant's. Alignment now comes first.
 - Gemini user messages started with a hidden "You said" line holding a cut-off copy of the message. That line is now dropped.
+- ChatGPT chats were not captured at all on ChatGPT's newer page layout, which marks each turn with `data-turn` instead of `data-message-author-role`. Both layouts are now read, and the hidden "You said:" / "ChatGPT said:" headings are dropped.
 - Reloading or updating the extension cut off capture in chat tabs that were already open, until each tab was reloaded. The extension now starts capture again in those tabs after an update.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 

@@ -205,13 +205,41 @@
     return messages;
   }
 
+  /**
+   * ChatGPT marks each turn with data-turn="user" or "assistant" (newer
+   * layout) or each message with data-message-author-role (older layout).
+   * Read the turns when present, else the older attribute.
+   */
   function extractChatGPTMessages() {
     const messages = [];
-    document.querySelectorAll('[data-message-author-role]').forEach((el, idx) => {
-      const text = el.innerText?.trim();
-      if (text && text.length > 5) {
-        messages.push({ role: el.dataset.messageAuthorRole, content: text, index: idx, length: text.length });
-      }
+    const push = (role, text) => {
+      // Only ChatGPT's own hidden headings; a message may really start with "You said".
+      text = text?.trim().replace(/^(You said|ChatGPT said|Du hast gesagt|ChatGPT hat gesagt):[ \t]*\n+/i, '').trim();
+      if (!text || (role !== 'user' && role !== 'assistant')) return;
+      messages.push({ role, content: text, index: messages.length, length: text.length });
+    };
+
+    const turns = Array.from(document.querySelectorAll('[data-turn]'))
+      .filter((el) => el.dataset && (el.dataset.turn === 'user' || el.dataset.turn === 'assistant'));
+    if (turns.length > 0) {
+      turns.forEach((el) => {
+        const role = el.dataset.turn;
+        let body = null;
+        if (role === 'user') {
+          body = el.querySelector('[data-testid="collapsible-user-message-content"]') ||
+                 el.querySelector('[data-message-author-role="user"]') ||
+                 el.querySelector('.whitespace-pre-wrap');
+        } else {
+          body = el.querySelector('[data-message-author-role="assistant"]') ||
+                 el.querySelector('.markdown');
+        }
+        push(role, (body || el).innerText);
+      });
+      return messages;
+    }
+
+    document.querySelectorAll('[data-message-author-role]').forEach((el) => {
+      push(el.dataset.messageAuthorRole, el.innerText);
     });
     return messages;
   }
