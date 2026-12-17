@@ -36,7 +36,30 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     // On first install: open options page
     chrome.runtime.openOptionsPage();
   }
+  
+  // After an update or reload, scripts already running in open chat tabs
+  // are cut off and save nothing. Start a fresh copy in each of those tabs.
+  if (details.reason === 'update') {
+    await injectIntoOpenTabs();
+  }
 });
+
+async function injectIntoOpenTabs() {
+  try {
+    const { origins = [] } = await chrome.permissions.getAll();
+    if (origins.length === 0) return;
+    const tabs = await chrome.tabs.query({ url: origins });
+    for (const tab of tabs) {
+      try {
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+      } catch (e) {
+        // Tab may be discarded, loading or a page Chrome doesn't allow.
+      }
+    }
+  } catch (e) {
+    console.error('Re-inject into open tabs failed:', e);
+  }
+}
 
 // On browser start: restore registered content scripts
 chrome.runtime.onStartup.addListener(async () => {

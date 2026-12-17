@@ -4,6 +4,12 @@
 (function() {
   'use strict';
 
+  // After an extension update the background page injects this script
+  // again into open tabs. The newest copy wins; older ones stop.
+  const INSTANCE = Math.random().toString(36).slice(2);
+  window.orgmemCaptureInstance = INSTANCE;
+  const isCurrent = () => window.orgmemCaptureInstance === INSTANCE && !!chrome.runtime?.id;
+
   const PLATFORM = detectPlatform();
   let lastSignature = '';
   let saveErrorShown = false;
@@ -36,7 +42,18 @@
     let cleaned = text;
     
     // Gemini conversation labels (multiple languages)
-    cleaned = cleaned.replace(/^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\s*\n+/i, '');
+    // Gemini puts a hidden label before each user message: the label, a
+    // cut-off preview ending in "…", a blank line, then the full text.
+    // Drop that whole first paragraph; else just the label itself.
+    const userLabel = /^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\b/i;
+    if (userLabel.test(cleaned)) {
+      const split = cleaned.match(/^[^\n]*\n\s*\n/);
+      if (split && /…|\.\.\.\s*$/.test(split[0].trim())) {
+        cleaned = cleaned.slice(split[0].length);
+      } else {
+        cleaned = cleaned.replace(/^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\s*/i, '');
+      }
+    }
     cleaned = cleaned.replace(/^(Gemini|ChatGPT|Claude|Grok|DeepSeek)\s+(hat gesagt|said|a dit|dijo|ha detto)\s*\n+/i, '');
     
     // Grok thinking headers
@@ -411,7 +428,7 @@
   }
 
   async function captureAndStore() {
-    if (!chrome.runtime?.id) return;
+    if (!isCurrent()) return;
     
     // Global pause check
     try {
@@ -573,6 +590,10 @@
 
   // Live observation
   const observer = new MutationObserver(() => {
+    if (!isCurrent()) {
+      observer.disconnect();
+      return;
+    }
     clearTimeout(window.orgmemCaptureDebounce);
     window.orgmemCaptureDebounce = setTimeout(captureAndStore, 1500);
   });

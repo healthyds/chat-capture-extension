@@ -42,3 +42,21 @@ test('Falls back to the copy-button extractor when Gemini markup is missing', ()
   const env = loadContentScript(URL_G, { querySelectorAll: () => [] });
   assert.equal(env.debug.extract().length, 0); // no crash, nothing found
 });
+
+test('Gemini\'s hidden "You said" line and its cut-off preview are dropped', () => {
+  const full = 'How does the privacy of Gemini compare to ChatGPT and Claude? (One review I read said Gemini was the least private.)';
+  const raw = 'You said How does the privacy of Gemini compare to ChatGPT and Claude? (One review I r…\n\n' + full;
+  const t = { tagName: 'USER-QUERY', innerText: raw, querySelector: (s) => (s === '.query-text' ? { innerText: raw } : null) };
+  const env = loadContentScript(URL_G, {
+    querySelectorAll: (sel) => (sel === 'user-query, model-response' ? [t] : [])
+  });
+  assert.equal(env.debug.extract()[0].content, full);
+});
+
+test('A label followed by a space and no preview is stripped on its own', () => {
+  const t = { tagName: 'USER-QUERY', innerText: 'You said Hello Gemini', querySelector: () => null };
+  const env = loadContentScript(URL_G, {
+    querySelectorAll: (sel) => (sel === 'user-query, model-response' ? [t] : [])
+  });
+  assert.equal(env.debug.extract()[0].content, 'Hello Gemini');
+});
