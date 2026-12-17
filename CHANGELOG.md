@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
 ### Added
+- A Gemini extractor that reads each turn from Gemini's `user-query` and `model-response` elements. Gemini used to rely on the copy-button guesswork. If those elements are missing, it falls back to the old way.
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
 

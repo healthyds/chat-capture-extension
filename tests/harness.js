@@ -30,7 +30,7 @@ function makeStorage(initial = {}, { failSetFor } = {}) {
   };
 }
 
-function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor } = {}) {
+function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, querySelectorAll } = {}) {
   const u = new URL(url);
   const storage = makeStorage(initialStorage, { failSetFor });
   const sent = [];
@@ -38,7 +38,7 @@ function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor
   const document = {
     title: 'Test chat',
     body: {},
-    querySelectorAll: () => messages
+    querySelectorAll: querySelectorAll || (() => messages)
   };
   const context = {
     window, document, console: { log() {}, error() {} },

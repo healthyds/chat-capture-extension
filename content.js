@@ -220,6 +220,30 @@
     return messages;
   }
 
+  /**
+   * Gemini renders each turn as a <user-query> or <model-response>
+   * element, in order. The text lives in .query-text (user) and
+   * message-content (model); the whole element is a fallback.
+   */
+  function extractGeminiMessages() {
+    const messages = [];
+    document.querySelectorAll('user-query, model-response').forEach((el) => {
+      const isUser = el.tagName.toLowerCase() === 'user-query';
+      const body = isUser
+        ? el.querySelector('.query-text') || el
+        : el.querySelector('message-content') || el;
+      const text = cleanMessageText(body.innerText?.trim());
+      if (!text) return;
+      messages.push({
+        role: isUser ? 'user' : 'assistant',
+        content: text,
+        index: messages.length,
+        length: text.length
+      });
+    });
+    return messages;
+  }
+
   function extractGrokMessages() {
     const messages = [];
     const bubbles = document.querySelectorAll('.message-bubble');
@@ -285,6 +309,11 @@
     if (PLATFORM === 'grok') return extractGrokMessages();
     if (PLATFORM === 'chatgpt') return extractChatGPTMessages();
     if (PLATFORM === 'deepseek') return extractDeepSeekMessages();
+    if (PLATFORM === 'gemini') {
+      const gemini = extractGeminiMessages();
+      if (gemini.length > 0) return gemini;
+      // Page layout changed? Fall through to the copy-button extractor.
+    }
     
     // For unknown platforms (custom domains), try the universal
     // copy-button-based extractor. This works on any chat UI that
