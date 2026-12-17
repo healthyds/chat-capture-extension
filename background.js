@@ -9,6 +9,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.action.setBadgeBackgroundColor({ color: '#1d1d1f' });
     chrome.action.setBadgeTextColor({ color: '#ffffff' });
   }
+  if (msg.type === 'SAVE_ERROR') {
+    chrome.action.setBadgeText({ text: '!', tabId: sender.tab?.id });
+    chrome.action.setBadgeBackgroundColor({ color: '#ff3b30' });
+    chrome.action.setBadgeTextColor({ color: '#ffffff' });
+  }
 });
 
 // On toggle change: update badge globally
