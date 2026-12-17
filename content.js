@@ -438,16 +438,33 @@
     const assistantCount = messages.filter(m => m.role === 'assistant').length;
     log(`Capture: ${messages.length} messages (${userCount} user, ${assistantCount} assistant)`);
     
+    const key = `capture_${info.conversationId}_${info.platform}`;
+    let existing;
+    try {
+      existing = (await chrome.storage.local.get(key))[key];
+    } catch (e) {
+      return; // extension context gone
+    }
+    
+    // A chat page often renders only part of a long conversation at first
+    // (or unloads old turns while scrolling). Don't let such a partial view
+    // replace a fuller capture of the same chat.
+    if (existing && isPartialView(messages, existing.messages)) {
+      log(`Skip: ${messages.length} messages on screen, ${existing.messages.length} already saved`);
+      return;
+    }
+    
+    const now = new Date().toISOString();
     const data = {
       ...info,
       messageCount: messages.length,
       userMessages: userCount,
       assistantMessages: assistantCount,
       messages: messages,
-      capturedAt: new Date().toISOString()
+      firstSeenAt: (existing && (existing.firstSeenAt || existing.capturedAt)) || now,
+      capturedAt: now
     };
     
-    const key = `capture_${info.conversationId}_${info.platform}`;
     try {
       await chrome.storage.local.set({ [key]: data });
     } catch (e) {
@@ -461,6 +478,20 @@
       chrome.storage.local.remove('lastSaveError').catch(() => {});
     }
     chrome.runtime.sendMessage({ type: 'CAPTURE_UPDATE', count: messages.length }).catch(() => {});
+  }
+
+  /**
+   * True when `current` shows fewer messages than `saved` and every message
+   * it does show matches the saved one at the same place from the start or
+   * from the end. That is a partly loaded page, not an edited chat.
+   */
+  function isPartialView(current, saved) {
+    if (!Array.isArray(saved) || current.length >= saved.length) return false;
+    const same = (a, b) => a.role === b.role && a.content === b.content;
+    const fromStart = current.every((m, i) => same(m, saved[i]));
+    const offset = saved.length - current.length;
+    const fromEnd = current.every((m, i) => same(m, saved[offset + i]));
+    return fromStart || fromEnd;
   }
 
   /**
