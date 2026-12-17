@@ -5,6 +5,16 @@ All notable changes to WEIMER CAPTURE will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- DeepSeek chats were all saved under one key ("s"), so each chat overwrote the last. Gemini chats had the same problem under "unknown". Each chat now gets its own key from its real conversation ID.
+- Pages without a conversation ID yet (a new or temporary chat) are no longer saved under a shared key.
+- On first visit after updating, the one surviving capture under each old broken key is moved to its real key.
+
+### Added
+- Node tests for conversation IDs (`node --test`).
+
 ## [1.0.0] — 2026-05-19
 
 ### First public release

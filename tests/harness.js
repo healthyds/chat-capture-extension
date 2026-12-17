@@ -1,0 +1,53 @@
+// Minimal browser stand-in for running content.js under Node.
+// Usage: const env = loadContentScript('https://chat.deepseek.com/a/chat/s/abc', { initialStorage });
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function makeStorage(initial = {}) {
+  const data = JSON.parse(JSON.stringify(initial));
+  const pick = (keys) => {
+    if (keys === null || keys === undefined) return { ...data };
+    const list = typeof keys === 'string' ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+    const out = {};
+    for (const k of list) if (k in data) out[k] = data[k];
+    return out;
+  };
+  return {
+    data,
+    local: {
+      get: async (keys) => JSON.parse(JSON.stringify(pick(keys))),
+      set: async (items) => { Object.assign(data, JSON.parse(JSON.stringify(items))); },
+      remove: async (keys) => { for (const k of [].concat(keys)) delete data[k]; }
+    }
+  };
+}
+
+function loadContentScript(url, { initialStorage = {}, messages = [] } = {}) {
+  const u = new URL(url);
+  const storage = makeStorage(initialStorage);
+  const sent = [];
+  const window = { location: { href: u.href, hostname: u.hostname, pathname: u.pathname } };
+  const document = {
+    title: 'Test chat',
+    body: {},
+    querySelectorAll: () => messages
+  };
+  const context = {
+    window, document, console: { log() {}, error() {} },
+    URL, Blob,
+    setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
+    MutationObserver: class { observe() {} },
+    chrome: {
+      runtime: { id: 'test', sendMessage: (m) => { sent.push(m); return Promise.resolve(); } },
+      storage: { local: storage.local }
+    }
+  };
+  vm.createContext(context);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
+  vm.runInContext(src, context);
+  return { debug: window.weimerDebug, storage: storage.data, sent };
+}
+
+module.exports = { loadContentScript };
