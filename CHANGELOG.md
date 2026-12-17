@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Captures stopped saving past Chrome's 10 MB default quota, so the 25 MB, 50 MB and unlimited settings never worked. The extension now asks for `unlimitedStorage`, and the chosen limit is the only cap.
 - A failed save was silently ignored. It now shows a red "!" badge and a "Last save failed" note in the popup until the next good save.
 - A partly loaded or scrolled page could replace a fuller capture of the same chat with fewer messages. A shorter view whose messages all match the saved ones (from the start or the end) is now skipped; an edited chat still replaces it.
+- On custom domains, the copy-button extractor's alignment check could never run, because the button-count check always decided first. A user message with three or more buttons was read as the assistant's. Alignment now comes first.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
 ### Added

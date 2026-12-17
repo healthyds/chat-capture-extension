@@ -48,8 +48,8 @@
   /**
    * Universal copy-button-based extractor.
    * Works on any platform that puts a copy button on each message.
-   * Detects role via aria-label keywords, with button-count and
-   * parent alignment as fallbacks.
+   * Detects role via aria-label keywords, with parent alignment and
+   * then button count as fallbacks.
    */
   function extractViaCopyButtons() {
     const messages = [];
@@ -62,7 +62,7 @@
     
     const seenContainers = new WeakSet();
     
-    copyButtons.forEach((btn, idx) => {
+    copyButtons.forEach((btn) => {
       const label = (btn.getAttribute('aria-label') || btn.getAttribute('title') || '').toLowerCase();
       
       // Walk up to find the message container (substantial text content)
@@ -94,15 +94,7 @@
         role = 'user';
       }
       
-      // Stage 2: button count heuristic
-      // Assistant containers typically have more action buttons
-      if (!role) {
-        const buttonCount = container.querySelectorAll('button').length;
-        if (buttonCount >= 3) role = 'assistant';
-        else if (buttonCount <= 2) role = 'user';
-      }
-      
-      // Stage 3: parent alignment (Tailwind/CSS pattern)
+      // Stage 2: parent alignment (Tailwind/CSS pattern)
       if (!role) {
         let p = container;
         for (let i = 0; i < 4 && p; i++) {
@@ -119,9 +111,12 @@
         }
       }
       
-      // Last resort: alternating
+      // Stage 3: button count heuristic
+      // Assistant containers typically have more action buttons.
+      // This always decides, so it must come after the alignment check.
       if (!role) {
-        role = idx % 2 === 0 ? 'user' : 'assistant';
+        const buttonCount = container.querySelectorAll('button').length;
+        role = buttonCount >= 3 ? 'assistant' : 'user';
       }
       
       messages.push({
