@@ -914,7 +914,7 @@
       const behavior = r.limitBehavior || 'pause';
       
       if (limitMB > 0) {
-        const usedBytes = await chrome.storage.local.getBytesInUse(null);
+        const usedBytes = await storageBytesInUse();
         const limitBytes = limitMB * 1024 * 1024;
         
         if (usedBytes >= limitBytes) {
@@ -1048,6 +1048,22 @@
       // Storage may be full; the badge below still shows that something is wrong.
     }
     chrome.runtime.sendMessage({ type: 'SAVE_ERROR' }).catch(() => {});
+  }
+
+  // Bytes used by this extension's storage. Firefox before 144 (such as
+  // ESR 140) has no storage.local.getBytesInUse; without this fallback the
+  // limit check would throw on every save and nothing would be saved.
+  async function storageBytesInUse() {
+    const local = chrome.storage.local;
+    if (typeof local.getBytesInUse === 'function') {
+      try {
+        return await local.getBytesInUse(null);
+      } catch (e) {
+        // Fall through to measuring it ourselves.
+      }
+    }
+    const all = await local.get(null);
+    return new Blob([JSON.stringify(all)]).size;
   }
 
   async function pruneOldestCaptures(bytesToFree) {

@@ -26,8 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two views of a chat whose messages had the same lengths were taken for the same view, so the second was not saved. The check now also compares ChatGPT turn keys.
 - Reloading or updating the extension cut off capture in chat tabs that were already open, until each tab was reloaded. The extension now starts capture again in those tabs after an update.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
+- On browsers without `storage.local.getBytesInUse` (Firefox before 144, such as ESR 140), the limit check failed and nothing was saved. It now measures storage itself there.
+- Turning on a site in settings asked for the `scripting` permission as well as the site. `scripting` is already granted at install, and Firefox refuses such a request, so only the site is asked for now.
+- Export JSON now attaches its download link to the popup and frees the file a few seconds later, instead of at once, so the download also works in Firefox.
 
 ### Added
+- Firefox support (140 or newer) from the same code as Chrome. `manifest.json` now also has a Firefox background script entry, a Firefox add-on ID and Mozilla's "collects no data" declaration. Chrome ignores these.
+- `build.sh` now builds both `orgmem-capture-v<version>.zip` for Chrome and `orgmem-capture-firefox-v<version>.xpi` for Firefox, and reads the version from `manifest.json`.
 - A Gemini extractor that reads each turn from Gemini's `user-query` and `model-response` elements. Gemini used to rely on the copy-button guesswork. If those elements are missing, it falls back to the old way.
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).

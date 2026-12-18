@@ -2,7 +2,7 @@
 
 > Save and archive your AI chat conversations locally. Never lose a chat again.
 
-A lightweight Chrome extension that automatically captures conversations from major AI platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok) and stores them locally in your browser. No cloud upload. No third parties. No tracking.
+A lightweight Chrome and Firefox extension that automatically captures conversations from major AI platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok) and stores them locally in your browser. No cloud upload. No third parties. No tracking.
 
 ## Features
 
@@ -36,6 +36,25 @@ Coming soon.
 4. Select this folder
 5. The extension icon will appear in your toolbar
 
+### Firefox
+
+The same folder works in Firefox 140 or newer. There is no separate Firefox copy of the code.
+
+To try it (removed again when Firefox closes):
+
+1. Open Firefox and navigate to `about:debugging#/runtime/this-firefox`
+2. Click **Load Temporary Add-on...**
+3. Select `manifest.json` in this folder
+4. Open the add-on's settings from the toolbar popup and turn on the sites you want
+
+To keep it installed, Firefox needs a signed copy. Run `./build.sh`, then sign `orgmem-capture-firefox-v<version>.xpi` on [addons.mozilla.org](https://addons.mozilla.org/developers/) with your own Mozilla account, choosing **On your own** so it stays private and unlisted. Signing is free and usually automatic. Install the signed `.xpi` it gives back by opening it in Firefox. The add-on ID in `manifest.json` (`browser_specific_settings.gecko.id`) is fixed once a copy is signed.
+
+Captures are kept per browser, so captures made in Chrome don't appear in Firefox.
+
+### Building
+
+`./build.sh` makes both packages from the same files: `orgmem-capture-v<version>.zip` for Chrome and `orgmem-capture-firefox-v<version>.xpi` for Firefox.
+
 ## Contributing
 
 Forked from: 
@@ -50,7 +69,7 @@ After installation:
 1. Click the extension icon to open the popup.
 2. Click the gear icon to open settings.
 3. Enable the AI platforms you want to capture from.
-4. Chrome will ask for permission for each domain — allow it.
+4. Your browser will ask for permission for each domain — allow it.
 5. Visit any enabled AI platform and chat normally. Captures happen automatically.
 6. Open the popup to view captures, see statistics, export, or clear.
 

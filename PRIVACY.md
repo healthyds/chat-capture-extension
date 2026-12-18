@@ -4,7 +4,7 @@
 
 ## Summary
 
-orgmem Capture is a Chrome extension that captures and locally archives your conversations with AI chat platforms (such as ChatGPT, Claude, DeepSeek, Gemini, and Grok). **All data stays on your device.** Nothing is uploaded, transmitted, or shared with any third party, including the developer.
+orgmem Capture is a browser extension for Chrome and Firefox that captures and locally archives your conversations with AI chat platforms (such as ChatGPT, Claude, DeepSeek, Gemini, and Grok). **All data stays on your device.** Nothing is uploaded, transmitted, or shared with any third party, including the developer.
 
 ## What Data is Collected
 
@@ -33,7 +33,7 @@ This data is identical to what is already visible on the page and what you could
 - **`activeTab`** – Used to interact with the currently active tab when you open the popup.
 - **Host permissions for AI platforms** (`https://claude.ai/*`, `https://chatgpt.com/*`, etc.) – Optional and granted per domain. Only platforms you explicitly enable in settings will have permission to be read.
 
-You can revoke any of these permissions at any time from Chrome's settings or from the extension's options page.
+You can revoke any of these permissions at any time from your browser's extension settings or from the extension's options page.
 
 ## Data Retention and Deletion
 

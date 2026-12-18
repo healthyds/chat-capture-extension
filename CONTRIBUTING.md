@@ -45,7 +45,7 @@ Local storage only. Always.
 1. Fork
 2. Create a feature branch
 3. Make your changes
-4. Test on Chrome (Manifest V3)
+4. Test on Chrome and Firefox (Manifest V3, one shared codebase; avoid APIs only one browser has)
 5. Open a PR with a clear description
 
 Small PRs are easier to review than big ones.

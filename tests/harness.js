@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function makeStorage(initial = {}, { failSetFor } = {}) {
+function makeStorage(initial = {}, { failSetFor, noBytesInUse } = {}) {
   const data = JSON.parse(JSON.stringify(initial));
   const pick = (keys) => {
     if (keys === null || keys === undefined) return { ...data };
@@ -14,7 +14,7 @@ function makeStorage(initial = {}, { failSetFor } = {}) {
     for (const k of list) if (k in data) out[k] = data[k];
     return out;
   };
-  return {
+  const storage = {
     data,
     local: {
       get: async (keys) => JSON.parse(JSON.stringify(pick(keys))),
@@ -28,11 +28,14 @@ function makeStorage(initial = {}, { failSetFor } = {}) {
       remove: async (keys) => { for (const k of [].concat(keys)) delete data[k]; }
     }
   };
+  // Firefox before 144 has no storage.local.getBytesInUse.
+  if (noBytesInUse) delete storage.local.getBytesInUse;
+  return storage;
 }
 
-function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, querySelectorAll } = {}) {
+function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, noBytesInUse, querySelectorAll } = {}) {
   const u = new URL(url);
-  const storage = makeStorage(initialStorage, { failSetFor });
+  const storage = makeStorage(initialStorage, { failSetFor, noBytesInUse });
   const sent = [];
   const window = { location: { href: u.href, hostname: u.hostname, pathname: u.pathname } };
   const document = {
