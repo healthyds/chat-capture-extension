@@ -15,6 +15,7 @@ A lightweight Chrome extension that automatically captures conversations from ma
 - **Two strategies on limit** — pause capturing (safe, default) or auto-delete oldest captures.
 - **Global on/off toggle** — pause everything with one click.
 - **JSON export** — download all captures as a single JSON file.
+- **Formatting kept** — replies are saved as Markdown, so code blocks, lists, tables, headings, bold, italic, links and math survive.
 - **Full user control** — remove any platform from the list at any time, restore defaults with one click.
 
 ## Privacy
@@ -52,6 +53,33 @@ After installation:
 4. Chrome will ask for permission for each domain — allow it.
 5. Visit any enabled AI platform and chat normally. Captures happen automatically.
 6. Open the popup to view captures, see statistics, export, or clear.
+
+## Export format
+
+Export JSON in the popup downloads one array with a record per chat:
+
+```json
+[
+  {
+    "platform": "claude",
+    "url": "https://claude.ai/chat/0b1c2d3e-...",
+    "title": "Listing files",
+    "conversationId": "0b1c2d3e-...",
+    "contentFormat": "markdown",
+    "messageCount": 2,
+    "userMessages": 1,
+    "assistantMessages": 1,
+    "firstSeenAt": "2026-12-18T03:41:00.000Z",
+    "capturedAt": "2026-12-18T03:45:00.000Z",
+    "messages": [
+      { "role": "user", "content": "How do I list files?", "index": 0, "length": 20 },
+      { "role": "assistant", "content": "Use `ls`:\n\n```bash\nls -la\n```", "index": 1, "length": 29 }
+    ]
+  }
+]
+```
+
+Each reply's `content` is Markdown (GitHub style: fenced code blocks with the language, pipe tables, `$...$` and `$$...$$` for math). User messages are saved as typed, as plain text. Chats saved before this change have no `contentFormat` field and hold plain text. ChatGPT messages also carry a `turnKey`.
 
 ## File structure
 

@@ -28,6 +28,308 @@
     return host; // Fallback for custom domains
   }
 
+  // === MARKDOWN ===
+  //
+  // Replies are saved as Markdown, so code blocks, lists, tables, headings,
+  // bold, italic, links and math survive. User messages keep their plain
+  // text as typed (innerText), since chat sites show them unformatted.
+
+  const BLOCK_TAGS = new Set([
+    'P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'ASIDE', 'NAV',
+    'FIGURE', 'FIGCAPTION', 'UL', 'OL', 'LI', 'PRE', 'BLOCKQUOTE', 'TABLE', 'THEAD',
+    'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'HR', 'DL', 'DT', 'DD', 'DETAILS', 'SUMMARY',
+    'H1', 'H2', 'H3', 'H4', 'H5', 'H6'
+  ]);
+  const SKIP_TAGS = new Set([
+    'BUTTON', 'SVG', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TEXTAREA', 'SELECT',
+    'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO', 'MAT-ICON'
+  ]);
+  const HIDDEN_CLASS = /(^|\s)(sr-only|visually-hidden|cdk-visually-hidden|linenumber|line-number|react-syntax-highlighter-line-number)(\s|$)/i;
+  // Code block header words that are not the language name.
+  const CODE_UI_WORDS = /^(copy|copied|copy code|code|download|run|edit|preview|kopieren|code kopieren|wrap|collapse|expand)$/i;
+  const LANGUAGES = new Set(('bash sh shell zsh fish powershell ps1 console terminal cmd bat batch ' +
+    'python py javascript js jsx typescript ts tsx json jsonc yaml yml toml ini xml html css scss sass less ' +
+    'sql mysql postgresql postgres sqlite c cpp c++ h hpp csharp cs c# java kotlin kt swift objective-c objc ' +
+    'go golang rust rs ruby rb php perl pl lua r matlab julia scala haskell hs elixir ex erlang clojure ' +
+    'dart groovy gradle makefile make dockerfile docker nginx apache graphql proto protobuf markdown md ' +
+    'latex tex diff patch plaintext text txt csv regex vim nix terraform hcl solidity zig fortran cobol ' +
+    'assembly asm vb vbnet fsharp f# ocaml elm vue svelte mermaid plantuml http').split(' '));
+
+  const tagOf = (node) => (node.tagName || node.nodeName || '').toUpperCase();
+  const classOf = (el) => (typeof el.className === 'string' ? el.className
+    : (el.getAttribute && el.getAttribute('class')) || '');
+  const attr = (el, name) => (el.getAttribute ? el.getAttribute(name) : null);
+
+  function isHidden(el) {
+    if (SKIP_TAGS.has(tagOf(el))) return true;
+    if (attr(el, 'hidden') !== null || attr(el, 'aria-hidden') === 'true') return true;
+    if (attr(el, 'role') === 'button') return true;
+    if (HIDDEN_CLASS.test(classOf(el))) return true;
+    // Not shown on the page (display: none and the like). Chrome only.
+    if (typeof el.checkVisibility === 'function' && el.isConnected && !el.checkVisibility()) return true;
+    return false;
+  }
+
+  function mathTex(el) {
+    const dataMath = attr(el, 'data-math');
+    if (dataMath) return dataMath;
+    const find = (n) => {
+      for (const c of n.childNodes || []) {
+        if (c.nodeType !== 1) continue;
+        if (tagOf(c) === 'ANNOTATION' && attr(c, 'encoding') === 'application/x-tex') return c.textContent;
+        const f = find(c);
+        if (f) return f;
+      }
+      return null;
+    };
+    return find(el);
+  }
+
+  function isMath(el) {
+    const cls = classOf(el);
+    return /(^|\s)(katex|katex-display|math-inline|math-block)(\s|$)/.test(cls) && mathTex(el) !== null;
+  }
+  const isDisplayMath = (el) => /(^|\s)(katex-display|math-block)(\s|$)/.test(classOf(el));
+
+  function htmlToMarkdown(root) {
+    const blockCache = new Map();
+
+    function hasBlock(el) {
+      if (blockCache.has(el)) return blockCache.get(el);
+      let result = false;
+      for (const c of el.childNodes || []) {
+        if (c.nodeType !== 1 || isHidden(c)) continue;
+        if (isMath(c)) { if (isDisplayMath(c)) { result = true; break; } continue; }
+        if (BLOCK_TAGS.has(tagOf(c)) || hasBlock(c)) { result = true; break; }
+      }
+      blockCache.set(el, result);
+      return result;
+    }
+
+    const fence = (text, ch) => {
+      const runs = text.match(new RegExp(`\\${ch}+`, 'g')) || [];
+      const longest = runs.reduce((n, r) => Math.max(n, r.length), 0);
+      return ch.repeat(Math.max(ch === '`' ? 3 : 1, longest + 1));
+    };
+
+    // Code text with its line breaks. Highlighters put each line in its
+    // own element or keep the newlines in the text; both work here.
+    function codeText(el) {
+      let out = '';
+      const walk = (n) => {
+        if (n.nodeType === 3) { out += n.nodeValue; return; }
+        if (n.nodeType !== 1 || isHidden(n)) return;
+        const tag = tagOf(n);
+        if (tag === 'BR') { out += '\n'; return; }
+        const lineLike = tag === 'DIV' || tag === 'P';
+        if (lineLike && out && !out.endsWith('\n')) out += '\n';
+        for (const c of n.childNodes || []) walk(c);
+        if (lineLike && out && !out.endsWith('\n')) out += '\n';
+      };
+      walk(el);
+      return out.replace(/\u00a0/g, ' ').replace(/^\n+|\s+$/g, '');
+    }
+
+    const langFrom = (el) => {
+      if (!el) return '';
+      const m = classOf(el).match(/(?:^|\s)(?:language|lang)-([\w+#.-]+)/);
+      return (m && m[1]) || attr(el, 'data-language') || attr(el, 'data-lang') || '';
+    };
+
+    function findAll(el, tag, out = []) {
+      for (const c of el.childNodes || []) {
+        if (c.nodeType !== 1 || isHidden(c)) continue;
+        if (tagOf(c) === tag) out.push(c);
+        else findAll(c, tag, out);
+      }
+      return out;
+    }
+
+    function codeBlock(pre, label) {
+      const code = findAll(pre, 'CODE')[0];
+      const text = codeText(code || pre);
+      const lang = langFrom(code) || langFrom(pre) || label || '';
+      const f = fence(text, '`');
+      return `${f}${lang.toLowerCase()}\n${text}\n${f}`;
+    }
+
+    // A code block's wrapper: one <pre> plus only a language label and
+    // buttons (Claude, Gemini, DeepSeek). Returns the label, or null.
+    function codeWrapperLabel(el) {
+      const pres = findAll(el, 'PRE');
+      if (pres.length !== 1) return null;
+      const words = [];
+      const walk = (n) => {
+        if (n === pres[0]) return;
+        if (n.nodeType === 3) { const t = n.nodeValue.trim(); if (t) words.push(t); return; }
+        if (n.nodeType !== 1 || isHidden(n)) return;
+        for (const c of n.childNodes || []) walk(c);
+      };
+      for (const c of el.childNodes || []) walk(c);
+      const left = words.filter((w) => !CODE_UI_WORDS.test(w));
+      if (left.length === 0) return '';
+      if (left.length === 1 && LANGUAGES.has(left[0].toLowerCase())) return left[0];
+      return null;
+    }
+
+    function inline(node) {
+      if (node.nodeType === 3) return node.nodeValue.replace(/[ \t\r\n\f]+/g, ' ');
+      if (node.nodeType !== 1 || isHidden(node)) return '';
+      if (isMath(node)) return `$${mathTex(node).trim()}$`;
+      const tag = tagOf(node);
+      if (tag === 'BR') return '\n';
+      if (tag === 'IMG') {
+        const src = attr(node, 'src') || '';
+        const alt = (attr(node, 'alt') || '').trim();
+        return /^https?:/i.test(src) ? `![${alt}](${src})` : alt;
+      }
+      if (tag === 'INPUT' && (attr(node, 'type') || '').toLowerCase() === 'checkbox') {
+        return node.checked || attr(node, 'checked') !== null ? '[x] ' : '[ ] ';
+      }
+      const inner = Array.from(node.childNodes || [], inline).join('');
+      if (tag === 'CODE' || tag === 'KBD') {
+        const text = (node.textContent || '').replace(/\n/g, ' ');
+        if (!text.trim()) return text;
+        const runs = text.match(/`+/g) || [];
+        const f = '`'.repeat(runs.reduce((n, r) => Math.max(n, r.length), 0) + 1);
+        const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+        return `${f}${pad}${text}${pad}${f}`;
+      }
+      const wrap = (mark) => {
+        const m = inner.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        return m[2] ? `${m[1]}${mark}${m[2]}${mark}${m[3]}` : inner;
+      };
+      if (tag === 'STRONG' || tag === 'B') return wrap('**');
+      if (tag === 'EM' || tag === 'I' || tag === 'CITE') return wrap('*');
+      if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') return wrap('~~');
+      if (tag === 'A') {
+        const href = attr(node, 'href') || '';
+        const text = inner.trim();
+        if (!/^(https?:|mailto:)/i.test(href) || !text) return inner;
+        return text === href ? `<${href}>` : `[${text.replace(/([\[\]])/g, '\\$1')}](${href.replace(/ /g, '%20').replace(/\)/g, '%29')})`;
+      }
+      return inner;
+    }
+
+    // Tidy a run of inline text: one space between words (inline code
+    // spans keep theirs), no blank lines, no spaces at line ends.
+    const paragraph = (s) => s
+      .split(/(`+[^`]*?`+)/)
+      .map((part, i) => (i % 2 ? part : part.replace(/ {2,}/g, ' ')))
+      .join('')
+      .split('\n').map((l) => l.trim()).join('\n').replace(/\n{2,}/g, '\n').trim();
+
+    function list(el, ordered) {
+      let n = parseInt(attr(el, 'start'), 10);
+      if (!Number.isFinite(n)) n = 1;
+      const items = [];
+      for (const c of el.childNodes || []) {
+        if (c.nodeType !== 1 || isHidden(c)) continue;
+        const isItem = tagOf(c) === 'LI';
+        const parts = isItem ? blocks(c) : block(c);
+        // "Text" plus a nested list stays tight; real paragraphs get a blank line.
+        const isList = (b) => /^(\d+\. |- )/.test(b);
+        const body = parts.reduce((acc, b, i) =>
+          i === 0 ? b : acc + (isList(b) && !parts.slice(0, i).some((x, j) => j > 0 && !isList(x)) ? '\n' : '\n\n') + b, '');
+        if (!body.trim() && isItem) continue;
+        if (!isItem) { if (body.trim()) items.push(body); continue; }
+        const marker = ordered ? `${n++}. ` : '- ';
+        const pad = ' '.repeat(marker.length);
+        items.push(body.split('\n').map((l, i) => (i === 0 ? marker + l : l ? pad + l : l)).join('\n'));
+      }
+      const loose = items.some((i) => i.includes('\n\n'));
+      return items.join(loose ? '\n\n' : '\n');
+    }
+
+    function table(el) {
+      const rows = [];
+      const collect = (n) => {
+        for (const c of n.childNodes || []) {
+          if (c.nodeType !== 1 || isHidden(c)) continue;
+          if (tagOf(c) === 'TR') rows.push(c);
+          else if (tagOf(c) !== 'TABLE') collect(c);
+        }
+      };
+      collect(el);
+      const cells = rows.map((r) => Array.from(r.childNodes || [])
+        .filter((c) => c.nodeType === 1 && (tagOf(c) === 'TD' || tagOf(c) === 'TH'))
+        .map((c) => paragraph(blocksOrInline(c).join(' ')).replace(/\n/g, '<br>').replace(/\|/g, '\\|')));
+      if (cells.length === 0) return '';
+      const width = Math.max(...cells.map((r) => r.length));
+      const line = (r) => `| ${Array.from({ length: width }, (_, i) => r[i] || '').join(' | ')} |`;
+      return [line(cells[0]), `| ${Array(width).fill('---').join(' | ')} |`, ...cells.slice(1).map(line)].join('\n');
+    }
+
+    const blocksOrInline = (el) => (hasBlock(el) ? blocks(el) : [inline(el)]);
+
+    // One block element (or a container) to Markdown blocks.
+    function block(el) {
+      if (isMath(el)) return [`$$\n${mathTex(el).trim()}\n$$`];
+      const tag = tagOf(el);
+      if (/^H[1-6]$/.test(tag)) {
+        const text = paragraph(blocksOrInline(el).join(' ')).replace(/\n/g, ' ');
+        return text ? [`${'#'.repeat(+tag[1])} ${text}`] : [];
+      }
+      if (tag === 'PRE') return [codeBlock(el, '')];
+      if (tag === 'UL' || tag === 'OL') return [list(el, tag === 'OL')];
+      if (tag === 'TABLE') return [table(el)];
+      if (tag === 'HR') return ['---'];
+      if (tag === 'BLOCKQUOTE') {
+        const body = blocks(el).join('\n\n');
+        return body ? [body.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n')] : [];
+      }
+      if (tag !== 'LI' && tag !== 'TD' && tag !== 'TH') {
+        const label = codeWrapperLabel(el);
+        if (label !== null) return [codeBlock(findAll(el, 'PRE')[0], label)];
+      }
+      if (tag === 'DT' || tag === 'SUMMARY') {
+        const text = paragraph(blocksOrInline(el).join(' '));
+        return text ? [`**${text}**`] : [];
+      }
+      if (!hasBlock(el)) {
+        const text = paragraph(inline(el));
+        return text ? [text] : [];
+      }
+      return blocks(el);
+    }
+
+    // The children of a container, as Markdown blocks. Loose inline
+    // content between block elements becomes its own paragraph.
+    function blocks(el) {
+      const out = [];
+      let buffer = '';
+      const flush = () => {
+        const text = paragraph(buffer);
+        if (text) out.push(text);
+        buffer = '';
+      };
+      for (const c of el.childNodes || []) {
+        if (c.nodeType === 1 && isHidden(c)) continue;
+        const isBlock = c.nodeType === 1 &&
+          (BLOCK_TAGS.has(tagOf(c)) || hasBlock(c) || (isMath(c) && isDisplayMath(c)));
+        if (isBlock) { flush(); out.push(...block(c).filter((b) => b.trim())); }
+        else buffer += inline(c);
+      }
+      flush();
+      return out;
+    }
+
+    return blocks(root).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // A reply's text as Markdown. Falls back to innerText for anything that
+  // isn't a real page element, or when the conversion finds nothing.
+  function replyText(el) {
+    if (!el) return '';
+    if (!el.childNodes) return el.innerText || '';
+    try {
+      return htmlToMarkdown(el) || el.innerText || '';
+    } catch (e) {
+      log('Markdown conversion failed, saving plain text:', e);
+      return el.innerText || '';
+    }
+  }
+
   // === EXTRACTION ===
   
   /**
@@ -136,11 +438,12 @@
         role = buttonCount >= 3 ? 'assistant' : 'user';
       }
       
+      const content = cleanMessageText(role === 'assistant' ? replyText(container) : text);
       messages.push({
         role: role,
-        content: cleanMessageText(text),
+        content,
         index: messages.length,
-        length: cleanMessageText(text).length
+        length: content.length
       });
     });
     
@@ -174,7 +477,7 @@
           next.querySelector('.prose');
         
         if (assistantContent) {
-          const assistantText = assistantContent.innerText?.trim();
+          const assistantText = replyText(assistantContent).trim();
           if (assistantText && assistantText.length > 10) {
             messages.push({ role: 'assistant', content: assistantText, index: messages.length, length: assistantText.length });
             break;
@@ -195,7 +498,7 @@
         return text && text.length > 30 && !el.querySelector('[data-testid="user-message"]');
       });
       validAssistants.forEach((el) => {
-        const text = el.innerText.trim();
+        const text = replyText(el).trim();
         if (!messages.some(m => m.content === text)) {
           messages.push({ role: 'assistant', content: text, index: messages.length, length: text.length });
         }
@@ -217,7 +520,7 @@
     const messages = [];
     const push = (role, text) => {
       // Only ChatGPT's own hidden headings; a message may really start with "You said".
-      text = text?.trim().replace(/^(You said|ChatGPT said|Du hast gesagt|ChatGPT hat gesagt):[ \t]*\n+/i, '').trim();
+      text = text?.trim().replace(/^(?:#{1,6} )?(You said|ChatGPT said|Du hast gesagt|ChatGPT hat gesagt):[ \t]*\n+/i, '').trim();
       if (!text || (role !== 'user' && role !== 'assistant')) return null;
       const message = { role, content: text, index: messages.length, length: text.length };
       messages.push(message);
@@ -231,7 +534,7 @@
     if (blocks.length > 0) {
       blocks.forEach((el) => {
         const role = el.dataset && el.dataset.userMessageBubble !== undefined ? 'user' : 'assistant';
-        const text = el.innerText?.trim();
+        const text = (role === 'assistant' ? replyText(el) : el.innerText)?.trim();
         // ChatGPT gives each turn (a question and its reply) a stable key.
         // It lets captures made at different scroll positions be merged.
         const turnKey = el.closest?.('[data-turn-key]')?.getAttribute('data-turn-key') || undefined;
@@ -263,13 +566,14 @@
           body = el.querySelector('[data-message-author-role="assistant"]') ||
                  el.querySelector('.markdown');
         }
-        push(role, (body || el).innerText);
+        push(role, role === 'assistant' ? replyText(body || el) : (body || el).innerText);
       });
       return messages;
     }
 
     document.querySelectorAll('[data-message-author-role]').forEach((el) => {
-      push(el.dataset.messageAuthorRole, el.innerText);
+      const role = el.dataset.messageAuthorRole;
+      push(role, role === 'assistant' ? replyText(el) : el.innerText);
     });
     return messages;
   }
@@ -284,12 +588,13 @@
       // Assistant messages contain a child with semantic class name.
       // User messages only have hash-suffixed classes inside.
       const isAssistant = !!el.querySelector('.ds-assistant-message-main-content, .ds-markdown');
+      const content = isAssistant ? replyText(el).trim() || text : text;
       
       messages.push({
         role: isAssistant ? 'assistant' : 'user',
-        content: text,
+        content,
         index: idx,
-        length: text.length
+        length: content.length
       });
     });
     return messages;
@@ -307,7 +612,7 @@
       const body = isUser
         ? el.querySelector('.query-text') || el
         : el.querySelector('message-content') || el;
-      const text = cleanMessageText(body.innerText?.trim());
+      const text = cleanMessageText((isUser ? body.innerText : replyText(body))?.trim());
       if (!text) return;
       messages.push({
         role: isUser ? 'user' : 'assistant',
@@ -344,7 +649,7 @@
       // Strip Grok's "Nachgedacht für Xs" / "Thought for Xs" thinking-header prefix
       let cleanText = text;
       if (role === 'assistant') {
-        cleanText = cleanText.replace(/^(Nachgedacht für|Thought for|Thinking for)\s+\d+\s*s\s*/i, '').trim();
+        cleanText = (replyText(el).trim() || text).replace(/^(Nachgedacht für|Thought for|Thinking for)\s+\d+\s*s\s*/i, '').trim();
       }
       
       messages.push({
@@ -366,11 +671,13 @@
     possibleContainers.forEach((el, idx) => {
       const text = el.innerText?.trim();
       if (text && text.length > 20) {
+        const role = idx % 2 === 0 ? 'user' : 'assistant';
+        const content = role === 'assistant' ? replyText(el).trim() || text : text;
         messages.push({
-          role: idx % 2 === 0 ? 'user' : 'assistant',
-          content: text,
+          role,
+          content,
           index: idx,
-          length: text.length
+          length: content.length
         });
       }
     });
@@ -688,6 +995,7 @@
       userMessages: messages.filter(m => m.role === 'user').length,
       assistantMessages: messages.filter(m => m.role === 'assistant').length,
       messages: messages,
+      contentFormat: 'markdown',
       firstSeenAt: (existing && (existing.firstSeenAt || existing.capturedAt)) || now,
       capturedAt: now
     };
@@ -714,7 +1022,10 @@
    */
   function isPartialView(current, saved) {
     if (!Array.isArray(saved) || current.length >= saved.length) return false;
-    const same = (a, b) => a.role === b.role && a.content === b.content;
+    // Compare the words only, so a reply saved as plain text by an older
+    // version still matches the same reply now read as Markdown.
+    const words = (s) => (s || '').replace(/\]\([^)]*\)/g, ']').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+    const same = (a, b) => a.role === b.role && (a.content === b.content || words(a.content) === words(b.content));
     const fromStart = current.every((m, i) => same(m, saved[i]));
     const offset = saved.length - current.length;
     const fromEnd = current.every((m, i) => same(m, saved[offset + i]));
@@ -794,7 +1105,8 @@
     extract: extractMessages,
     info: getConversationInfo,
     idFromUrl: conversationIdFromUrl,
-    mergeTurns
+    mergeTurns,
+    toMarkdown: htmlToMarkdown
   };
 
   // A ChatGPT chat opened in a background tab is swept once it is shown.

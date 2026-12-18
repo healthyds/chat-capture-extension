@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Replies are now saved as Markdown instead of plain text, on every supported site and on custom domains. Code blocks keep their line breaks and language, and lists (nested and numbered), tables, headings, bold, italic, strikethrough, inline code, links, quotes and math (as TeX) are kept. Buttons, icons and hidden labels are left out. User messages are still saved as typed. Each saved chat has `"contentFormat": "markdown"`.
+- A chat saved as plain text by an older version is still recognised as the same chat, so a part-loaded page doesn't replace it.
+
 ### Fixed
 - DeepSeek chats were all saved under one key ("s"), so each chat overwrote the last. Gemini chats had the same problem under "unknown". Each chat now gets its own key from its real conversation ID.
 - Pages without a conversation ID yet (a new or temporary chat) are no longer saved under a shared key.
