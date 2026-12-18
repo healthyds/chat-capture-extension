@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to WEIMER CAPTURE will be documented in this file.
+All notable changes to orgmem Capture will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A partly loaded or scrolled page could replace a fuller capture of the same chat with fewer messages. A shorter view whose messages all match the saved ones (from the start or the end) is now skipped; an edited chat still replaces it.
 - On custom domains, the copy-button extractor's alignment check could never run, because the button-count check always decided first. A user message with three or more buttons was read as the assistant's. Alignment now comes first.
 - Gemini user messages started with a hidden "You said" line holding a cut-off copy of the message. That line is now dropped.
+- ChatGPT chats were not captured at all on ChatGPT's newer page layout, which marks each turn with `data-turn` instead of `data-message-author-role`. Both layouts are now read, and the hidden "You said:" / "ChatGPT said:" headings are dropped.
+- ChatGPT changed its layout again (December 2026) and dropped both `data-turn` and `data-message-author-role`, so still nothing was captured. The extension now reads user text from `data-user-message-bubble` and replies from `data-response-body`, and keeps the two older layouts as fallbacks.
+- ChatGPT keeps only the turns near the scroll position on the page, so a long chat was saved with just the turns on screen, and each save replaced the last. Now, once per chat, the extension scrolls quickly through it to collect every turn and then puts the view back. It stops as soon as you scroll, type or click, and waits while the tab is in the background. Each message carries its ChatGPT turn key, so turns seen at different times are merged into one capture and never dropped. Only a full sweep that finds new turns (an edited chat) replaces the old ones.
+- Two views of a chat whose messages had the same lengths were taken for the same view, so the second was not saved. The check now also compares ChatGPT turn keys.
 - Reloading or updating the extension cut off capture in chat tabs that were already open, until each tab was reloaded. The extension now starts capture again in those tabs after an update.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
@@ -23,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Gemini extractor that reads each turn from Gemini's `user-query` and `model-response` elements. Gemini used to rely on the copy-button guesswork. If those elements are missing, it falls back to the old way.
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
+
+### Changed
+- Renamed from WEIMER CAPTURE to orgmem Capture, an independent fork of [weimersoftware/weimer-capture-extension](https://github.com/weimersoftware/weimer-capture-extension). Links now point to this repository, and the export file is now `orgmem-captures-<date>.json`.
+- New toolbar icon: a white chat bubble with a download arrow on a blue tile, easy to see on light and dark toolbars. The badge uses the same blue.
+- The console log prefix is now `[orgmem Capture]`.
 
 ### Security
 - The popup put each chat's page title into its HTML unescaped, so a site could add markup (for example an image that loads from elsewhere) to the popup through its title. Titles, platform names and domain names are now escaped in the popup and settings page.

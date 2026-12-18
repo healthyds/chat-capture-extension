@@ -1,14 +1,14 @@
-# Privacy Policy for WEIMER CAPTURE
+# Privacy Policy for orgmem Capture
 
 **Last updated: May 19, 2026**
 
 ## Summary
 
-WEIMER CAPTURE is a Chrome extension that captures and locally archives your conversations with AI chat platforms (such as ChatGPT, Claude, DeepSeek, Gemini, and Grok). **All data stays on your device.** Nothing is uploaded, transmitted, or shared with any third party, including the developer.
+orgmem Capture is a Chrome extension that captures and locally archives your conversations with AI chat platforms (such as ChatGPT, Claude, DeepSeek, Gemini, and Grok). **All data stays on your device.** Nothing is uploaded, transmitted, or shared with any third party, including the developer.
 
 ## What Data is Collected
 
-When you visit an AI platform that you have explicitly enabled in the extension's settings, WEIMER CAPTURE reads the visible chat messages from the page's DOM and stores them locally in your browser's storage (`chrome.storage.local`). The data stored includes:
+When you visit an AI platform that you have explicitly enabled in the extension's settings, orgmem Capture reads the visible chat messages from the page's DOM and stores them locally in your browser's storage (`chrome.storage.local`). The data stored includes:
 
 - The text of user and assistant messages
 - The platform name (e.g., "claude", "chatgpt")
@@ -24,7 +24,7 @@ This data is identical to what is already visible on the page and what you could
 - Data is stored in `chrome.storage.local`, which is scoped to your browser profile on your device.
 - The extension makes **no network requests** to any server.
 - The extension has no analytics, no telemetry, and no tracking of any kind.
-- The developer (WEIMER Software) has no access to your data and no way to see what you have captured.
+- The developer has no access to your data and no way to see what you have captured.
 
 ## What Permissions the Extension Uses
 
@@ -47,7 +47,7 @@ The extension provides a manual JSON export of all your captures via the "Export
 
 ## Third-Party Services
 
-WEIMER CAPTURE uses **no third-party services**, no external APIs, and no analytics platforms.
+orgmem Capture uses **no third-party services**, no external APIs, and no analytics platforms.
 
 ## Children's Privacy
 
@@ -61,4 +61,4 @@ If this policy ever changes, the updated version will be published in the extens
 
 For questions or concerns about this privacy policy or the extension, visit:
 
-**https://weimersoftware.com**
+**https://github.com/healthyds/chat-capture-extension**

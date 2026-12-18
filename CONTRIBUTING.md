@@ -1,4 +1,4 @@
-# Contributing to WEIMER CAPTURE
+# Contributing to orgmem Capture
 
 Thanks for your interest in contributing. This is a small, focused project, but contributions are welcome.
 
@@ -7,7 +7,7 @@ Thanks for your interest in contributing. This is a small, focused project, but 
 If a capture is failing on a specific platform:
 
 1. Open the developer console on the platform's page (F12 → Console)
-2. Look for messages starting with `[WEIMER]`
+2. Look for messages starting with `[orgmem Capture]`
 3. Open an issue with:
    - Platform URL (without sensitive content)
    - What you expected to be captured

@@ -6,7 +6,7 @@ set -e
 
 cd "$(dirname "$0")"
 
-OUT="weimer-capture-v1.0.0.zip"
+OUT="orgmem-capture-v1.0.0.zip"
 rm -f "$OUT"
 
 # Files that ship with the extension

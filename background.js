@@ -1,4 +1,4 @@
-// WEIMER CAPTURE - Background Service Worker v1.0
+// orgmem Capture - Background Service Worker v1.0
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'CAPTURE_UPDATE') {
@@ -6,7 +6,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       text: String(msg.count),
       tabId: sender.tab?.id
     });
-    chrome.action.setBadgeBackgroundColor({ color: '#1d1d1f' });
+    chrome.action.setBadgeBackgroundColor({ color: '#1D4ED8' });
     chrome.action.setBadgeTextColor({ color: '#ffffff' });
   }
   if (msg.type === 'SAVE_ERROR') {
@@ -30,7 +30,7 @@ chrome.storage.onChanged.addListener((changes) => {
 });
 
 chrome.runtime.onInstalled.addListener(async (details) => {
-  console.log('WEIMER CAPTURE installed (v1.0)');
+  console.log('orgmem Capture installed (v1.0)');
   
   if (details.reason === 'install') {
     // On first install: open options page

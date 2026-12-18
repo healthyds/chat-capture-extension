@@ -1,4 +1,4 @@
-// WEIMER CAPTURE - Popup v1.0
+// orgmem Capture - Popup v1.0
 
 // Escape text before it goes into an HTML template.
 function escapeHtml(value) {
@@ -115,7 +115,7 @@ document.getElementById('export').addEventListener('click', async () => {
   
   const a = document.createElement('a');
   a.href = url;
-  a.download = `weimer-captures-${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `orgmem-captures-${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
 });

@@ -10,7 +10,7 @@ test('An older copy of the script stops saving once a newer copy starts', async 
   const env = loadContentScript('https://chat.deepseek.com/a/chat/s/aaaaaaaa-0000', {
     messages: [{ innerText: 'hello there', querySelector: () => null }]
   });
-  env.window.weimerCaptureInstance = 'newer-copy';
+  env.window.orgmemCaptureInstance = 'newer-copy';
   await env.debug.capture();
   assert.equal(env.storage['capture_aaaaaaaa-0000_deepseek'], undefined);
 });

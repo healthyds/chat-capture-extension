@@ -53,7 +53,7 @@ function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor
   vm.createContext(context);
   const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
   vm.runInContext(src, context);
-  return { window, debug: window.weimerDebug, storage: storage.data, sent };
+  return { window, debug: window.orgmemCaptureDebug, storage: storage.data, sent };
 }
 
 module.exports = { loadContentScript };

@@ -1,4 +1,4 @@
-# CHAT CAPTURE
+# orgmem Capture
 
 > Save and archive your AI chat conversations locally. Never lose a chat again.
 
@@ -19,7 +19,7 @@ A lightweight Chrome extension that automatically captures conversations from ma
 
 ## Privacy
 
-WEIMER CAPTURE makes **no network requests**. All captured data is stored locally in your browser's `chrome.storage.local`. The developer has no access to your data. See [PRIVACY.md](PRIVACY.md) for the full policy.
+orgmem Capture makes **no network requests**. All captured data is stored locally in your browser's `chrome.storage.local`. The developer has no access to your data. See [PRIVACY.md](PRIVACY.md) for the full policy.
 
 ## Installation
 
