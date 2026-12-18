@@ -13,9 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On first visit after updating, the one surviving capture under each old broken key is moved to its real key.
 - Captures stopped saving past Chrome's 10 MB default quota, so the 25 MB, 50 MB and unlimited settings never worked. The extension now asks for `unlimitedStorage`, and the chosen limit is the only cap.
 - A failed save was silently ignored. It now shows a red "!" badge and a "Last save failed" note in the popup until the next good save.
+- A partly loaded or scrolled page could replace a fuller capture of the same chat with fewer messages. A shorter view whose messages all match the saved ones (from the start or the end) is now skipped; an edited chat still replaces it.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
 ### Added
+- `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
 
 ## [1.0.0] — 2026-05-19
