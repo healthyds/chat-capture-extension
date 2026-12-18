@@ -6,6 +6,7 @@
 
   const PLATFORM = detectPlatform();
   let lastSignature = '';
+  let saveErrorShown = false;
 
   function log(...args) {
     console.log('[WEIMER]', ...args);
@@ -398,8 +399,7 @@
       const behavior = r.limitBehavior || 'pause';
       
       if (limitMB > 0) {
-        const all = await chrome.storage.local.get(null);
-        const usedBytes = new Blob([JSON.stringify(all)]).size;
+        const usedBytes = await chrome.storage.local.getBytesInUse(null);
         const limitBytes = limitMB * 1024 * 1024;
         
         if (usedBytes >= limitBytes) {
@@ -420,6 +420,7 @@
         }
       }
     } catch (e) {
+      if (chrome.runtime?.id) console.error('[WEIMER] Storage check failed:', e);
       return;
     }
     
@@ -446,17 +447,38 @@
       capturedAt: new Date().toISOString()
     };
     
+    const key = `capture_${info.conversationId}_${info.platform}`;
     try {
-      const key = `capture_${info.conversationId}_${info.platform}`;
       await chrome.storage.local.set({ [key]: data });
-      
-      chrome.runtime.sendMessage({
-        type: 'CAPTURE_UPDATE',
-        count: messages.length
-      });
     } catch (e) {
-      // Extension context invalidated
+      if (!chrome.runtime?.id) return; // extension was reloaded; this page's script is orphaned
+      await reportSaveError(e);
+      return;
     }
+    
+    if (saveErrorShown) {
+      saveErrorShown = false;
+      chrome.storage.local.remove('lastSaveError').catch(() => {});
+    }
+    chrome.runtime.sendMessage({ type: 'CAPTURE_UPDATE', count: messages.length }).catch(() => {});
+  }
+
+  /**
+   * A save failed (most often: storage quota exceeded). Record it so the
+   * popup can say so, and mark the toolbar badge, instead of failing silently.
+   */
+  async function reportSaveError(e) {
+    const message = (e && e.message) || String(e);
+    console.error('[WEIMER] Save failed:', message);
+    saveErrorShown = true;
+    try {
+      await chrome.storage.local.set({
+        lastSaveError: { message, platform: PLATFORM, url: window.location.href, at: new Date().toISOString() }
+      });
+    } catch (_) {
+      // Storage may be full; the badge below still shows that something is wrong.
+    }
+    chrome.runtime.sendMessage({ type: 'SAVE_ERROR' }).catch(() => {});
   }
 
   async function pruneOldestCaptures(bytesToFree) {

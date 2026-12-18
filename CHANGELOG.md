@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DeepSeek chats were all saved under one key ("s"), so each chat overwrote the last. Gemini chats had the same problem under "unknown". Each chat now gets its own key from its real conversation ID.
 - Pages without a conversation ID yet (a new or temporary chat) are no longer saved under a shared key.
 - On first visit after updating, the one surviving capture under each old broken key is moved to its real key.
+- Captures stopped saving past Chrome's 10 MB default quota, so the 25 MB, 50 MB and unlimited settings never worked. The extension now asks for `unlimitedStorage`, and the chosen limit is the only cap.
+- A failed save was silently ignored. It now shows a red "!" badge and a "Last save failed" note in the popup until the next good save.
+- The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
 ### Added
 - Node tests for conversation IDs (`node --test`).

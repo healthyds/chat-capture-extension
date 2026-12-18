@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-function makeStorage(initial = {}) {
+function makeStorage(initial = {}, { failSetFor } = {}) {
   const data = JSON.parse(JSON.stringify(initial));
   const pick = (keys) => {
     if (keys === null || keys === undefined) return { ...data };
@@ -18,15 +18,21 @@ function makeStorage(initial = {}) {
     data,
     local: {
       get: async (keys) => JSON.parse(JSON.stringify(pick(keys))),
-      set: async (items) => { Object.assign(data, JSON.parse(JSON.stringify(items))); },
+      set: async (items) => {
+        if (failSetFor && Object.keys(items).some(failSetFor)) {
+          throw new Error('QUOTA_BYTES quota exceeded');
+        }
+        Object.assign(data, JSON.parse(JSON.stringify(items)));
+      },
+      getBytesInUse: async () => Buffer.byteLength(JSON.stringify(data)),
       remove: async (keys) => { for (const k of [].concat(keys)) delete data[k]; }
     }
   };
 }
 
-function loadContentScript(url, { initialStorage = {}, messages = [] } = {}) {
+function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor } = {}) {
   const u = new URL(url);
-  const storage = makeStorage(initialStorage);
+  const storage = makeStorage(initialStorage, { failSetFor });
   const sent = [];
   const window = { location: { href: u.href, hostname: u.hostname, pathname: u.pathname } };
   const document = {

@@ -1,7 +1,7 @@
 // WEIMER CAPTURE - Popup v1.0
 
 async function loadToggleState() {
-  const r = await chrome.storage.local.get(['captureEnabled', 'limitReached']);
+  const r = await chrome.storage.local.get(['captureEnabled', 'limitReached', 'lastSaveError']);
   // Default: ON (if never set)
   const enabled = r.captureEnabled !== false;
   const checkbox = document.getElementById('captureToggle');
@@ -13,6 +13,17 @@ async function loadToggleState() {
   
   // Limit banner independent: shows even if captureEnabled=true but limit reached
   limitBanner.style.display = (enabled && r.limitReached === true) ? 'block' : 'none';
+  
+  // Save error banner: a capture could not be written (e.g. storage quota)
+  const errBanner = document.getElementById('saveErrorBanner');
+  if (r.lastSaveError) {
+    const when = new Date(r.lastSaveError.at).toLocaleString('en-US');
+    document.getElementById('saveErrorText').textContent =
+      `${r.lastSaveError.platform}, ${when}: ${r.lastSaveError.message}`;
+    errBanner.style.display = 'block';
+  } else {
+    errBanner.style.display = 'none';
+  }
 }
 
 document.getElementById('captureToggle').addEventListener('change', async (e) => {
