@@ -206,18 +206,48 @@
   }
 
   /**
-   * ChatGPT marks each turn with data-turn="user" or "assistant" (newer
-   * layout) or each message with data-message-author-role (older layout).
-   * Read the turns when present, else the older attribute.
+   * ChatGPT has used three layouts. Newest first:
+   *   1. data-user-message-bubble (user text) and data-response-body
+   *      (assistant text), in page order inside data-turn-key blocks.
+   *   2. data-turn="user" or "assistant" on each turn.
+   *   3. data-message-author-role on each message.
+   * The first layout found on the page is read.
    */
   function extractChatGPTMessages() {
     const messages = [];
     const push = (role, text) => {
       // Only ChatGPT's own hidden headings; a message may really start with "You said".
       text = text?.trim().replace(/^(You said|ChatGPT said|Du hast gesagt|ChatGPT hat gesagt):[ \t]*\n+/i, '').trim();
-      if (!text || (role !== 'user' && role !== 'assistant')) return;
-      messages.push({ role, content: text, index: messages.length, length: text.length });
+      if (!text || (role !== 'user' && role !== 'assistant')) return null;
+      const message = { role, content: text, index: messages.length, length: text.length };
+      messages.push(message);
+      return message;
     };
+
+    const BLOCKS = '[data-user-message-bubble], [data-response-body]';
+    const blocks = Array.from(document.querySelectorAll(BLOCKS))
+      // Skip a block nested in another one, so no text is read twice.
+      .filter((el) => !el.parentElement?.closest?.(BLOCKS));
+    if (blocks.length > 0) {
+      blocks.forEach((el) => {
+        const role = el.dataset && el.dataset.userMessageBubble !== undefined ? 'user' : 'assistant';
+        const text = el.innerText?.trim();
+        // ChatGPT gives each turn (a question and its reply) a stable key.
+        // It lets captures made at different scroll positions be merged.
+        const turnKey = el.closest?.('[data-turn-key]')?.getAttribute('data-turn-key') || undefined;
+        const last = messages[messages.length - 1];
+        // One reply can come in several bodies (for example around a tool
+        // call). Keep it as one assistant message.
+        if (role === 'assistant' && last && last.role === 'assistant' && last.turnKey === turnKey && text) {
+          last.content += '\n\n' + text;
+          last.length = last.content.length;
+          return;
+        }
+        const message = push(role, text);
+        if (message && turnKey) message.turnKey = turnKey;
+      });
+      if (messages.length > 0) return messages;
+    }
 
     const turns = Array.from(document.querySelectorAll('[data-turn]'))
       .filter((el) => el.dataset && (el.dataset.turn === 'user' || el.dataset.turn === 'assistant'));
@@ -455,8 +485,117 @@
     }
   }
 
+  // === CHATGPT: TURNS OFF SCREEN ===
+  // ChatGPT keeps only the turns near the scroll position on the page.
+  // Each message it gives us carries its turn's key, so captures made at
+  // different scroll positions can be merged into one whole chat.
+
+  function groupByTurn(messages) {
+    const turns = [];
+    for (const m of messages || []) {
+      const last = turns[turns.length - 1];
+      if (last && last.key === m.turnKey) last.messages.push(m);
+      else turns.push({ key: m.turnKey, messages: [m] });
+    }
+    return turns;
+  }
+
+  const allKeyed = (messages) =>
+    Array.isArray(messages) && messages.length > 0 && messages.every((m) => m.turnKey);
+
+  /**
+   * Merge the turns on screen (`current`) into the saved ones. A turn
+   * already saved is updated in place (a reply may have grown); a new turn
+   * goes right after the turn before it on screen, or before the next one.
+   */
+  function mergeTurns(saved, current) {
+    const result = groupByTurn(saved);
+    const cur = groupByTurn(current);
+    cur.forEach((turn, i) => {
+      const at = result.findIndex((t) => t.key === turn.key);
+      if (at !== -1) { result[at] = turn; return; }
+      let insertAt = result.length;
+      if (i > 0) {
+        insertAt = result.findIndex((t) => t.key === cur[i - 1].key) + 1;
+      } else {
+        const next = cur.slice(1).map((t) => result.findIndex((r) => r.key === t.key)).find((j) => j !== -1);
+        if (next !== undefined) insertAt = next;
+      }
+      result.splice(insertAt, 0, turn);
+    });
+    return result.flatMap((t) => t.messages).map((m, index) => ({ ...m, index }));
+  }
+
+  /**
+   * True when a full sweep found only turns already saved, and fewer of
+   * them: some turns did not render in time. Merge instead of replacing.
+   * A sweep with any new turn (an edited chat) replaces the capture.
+   */
+  function sweepMissedTurns(swept, saved) {
+    const savedKeys = new Set(saved.map((m) => m.turnKey));
+    const sweptTurns = groupByTurn(swept);
+    return sweptTurns.length < groupByTurn(saved).length &&
+      sweptTurns.every((t) => savedKeys.has(t.key));
+  }
+
+  let sweeping = false;
+  const sweptIds = new Set();
+
+  function findChatGPTScroller() {
+    const turn = document.querySelector?.('[data-turn-key]');
+    for (let el = turn?.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 50 &&
+          /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return el;
+    }
+    return null;
+  }
+
+  /**
+   * Scroll the chat from top to bottom, collecting every turn as it
+   * renders, then put the view back. Stops at once if the user scrolls,
+   * types or clicks. Returns null when the chat fits on screen.
+   */
+  async function sweepChatGPT() {
+    const scroller = findChatGPTScroller();
+    if (!scroller) return null;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const wasAtBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 50;
+    const startTop = scroller.scrollTop;
+    let userTookOver = false;
+    const stop = () => { userTookOver = true; };
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    events.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }));
+    let collected = [];
+    sweeping = true;
+    try {
+      let y = 0;
+      for (let step = 0; step < 1000 && !userTookOver && isCurrent(); step++) {
+        scroller.scrollTop = y;
+        // Wait until the turns at this position have rendered.
+        let snap = [];
+        for (let wait = 0; wait < 6; wait++) {
+          await sleep(wait === 0 ? 300 : 150);
+          const next = extractChatGPTMessages();
+          const settled = next.length === snap.length && next.length > 0;
+          snap = next;
+          if (settled) break;
+        }
+        if (allKeyed(snap)) collected = mergeTurns(collected, snap);
+        const end = scroller.scrollHeight - scroller.clientHeight;
+        if (y >= end) break;
+        y = Math.min(end, y + Math.max(200, Math.floor(scroller.clientHeight * 0.8)));
+      }
+    } finally {
+      events.forEach((e) => window.removeEventListener(e, stop, { capture: true }));
+      if (!userTookOver) scroller.scrollTop = wasAtBottom ? scroller.scrollHeight : startTop;
+      sweeping = false;
+    }
+    log(`Sweep: ${groupByTurn(collected).length} turns${userTookOver ? ' (stopped by user)' : ''}`);
+    return { messages: collected, complete: !userTookOver };
+  }
+
   async function captureAndStore() {
-    if (!isCurrent()) return;
+    if (!isCurrent() || sweeping) return;
     
     // Global pause check
     try {
@@ -493,19 +632,32 @@
       return;
     }
     
-    const messages = extractMessages();
     const info = getConversationInfo();
-    
-    if (messages.length === 0) return;
     if (!info.conversationId) return; // no ID yet (new or temporary chat): saving would overwrite another chat
-    
-    const signature = `${info.conversationId}-${messages.length}-${messages.map(m => m.length).join(',')}`;
+    let messages = extractMessages();
+    if (messages.length === 0) return;
+
+    // ChatGPT: once per chat, sweep through it to collect the turns that
+    // are off screen. Wait while the tab is hidden: it renders nothing then.
+    let fullSweep = false;
+    if (PLATFORM === 'chatgpt' && allKeyed(messages) &&
+        !sweptIds.has(info.conversationId) && !document.hidden) {
+      sweptIds.add(info.conversationId);
+      const sweep = await sweepChatGPT();
+      if (!isCurrent() || extractConversationId() !== info.conversationId) return; // user moved to another chat
+      if (!sweep) {
+        fullSweep = true; // the chat fits on screen: what is shown is all of it
+      } else if (allKeyed(sweep.messages)) {
+        messages = sweep.messages;
+        fullSweep = sweep.complete;
+      }
+    }
+
+    const signature = `${info.conversationId}-${messages.length}-${messages.map(m => m.length).join(',')}-${messages.map(m => m.turnKey || '').join(',')}`;
     if (signature === lastSignature) return;
     lastSignature = signature;
     
-    const userCount = messages.filter(m => m.role === 'user').length;
-    const assistantCount = messages.filter(m => m.role === 'assistant').length;
-    log(`Capture: ${messages.length} messages (${userCount} user, ${assistantCount} assistant)`);
+    log(`Capture: ${messages.length} messages on screen or swept`);
     
     const key = `capture_${info.conversationId}_${info.platform}`;
     let existing;
@@ -518,17 +670,23 @@
     // A chat page often renders only part of a long conversation at first
     // (or unloads old turns while scrolling). Don't let such a partial view
     // replace a fuller capture of the same chat.
-    if (existing && isPartialView(messages, existing.messages)) {
+    if (allKeyed(messages) && existing && allKeyed(existing.messages)) {
+      // ChatGPT: keep the turns that are saved but off screen now. Only a
+      // full sweep that found new turns (an edited chat) replaces them.
+      if (!fullSweep || sweepMissedTurns(messages, existing.messages)) {
+        messages = mergeTurns(existing.messages, messages);
+      }
+    } else if (existing && isPartialView(messages, existing.messages)) {
       log(`Skip: ${messages.length} messages on screen, ${existing.messages.length} already saved`);
       return;
     }
-    
+
     const now = new Date().toISOString();
     const data = {
       ...info,
       messageCount: messages.length,
-      userMessages: userCount,
-      assistantMessages: assistantCount,
+      userMessages: messages.filter(m => m.role === 'user').length,
+      assistantMessages: messages.filter(m => m.role === 'assistant').length,
       messages: messages,
       firstSeenAt: (existing && (existing.firstSeenAt || existing.capturedAt)) || now,
       capturedAt: now
@@ -635,8 +793,14 @@
     capture: captureAndStore,
     extract: extractMessages,
     info: getConversationInfo,
-    idFromUrl: conversationIdFromUrl
+    idFromUrl: conversationIdFromUrl,
+    mergeTurns
   };
+
+  // A ChatGPT chat opened in a background tab is swept once it is shown.
+  document.addEventListener?.('visibilitychange', () => {
+    if (!document.hidden && isCurrent()) captureAndStore();
+  });
 
   log(`active on ${PLATFORM}`);
 })();
