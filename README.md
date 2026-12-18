@@ -1,4 +1,4 @@
-# WEIMER CAPTURE
+# CHAT CAPTURE
 
 > Save and archive your AI chat conversations locally. Never lose a chat again.
 
@@ -37,7 +37,7 @@ Coming soon.
 
 ## Contributing
 
-Issues and pull requests are welcome:  
+Forked from: 
 https://github.com/weimersoftware/weimer-capture-extension
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
@@ -77,7 +77,3 @@ generate-icons.sh Script to regenerate PNG icons from icon.svg
 
 MIT — see [LICENSE](LICENSE).
 
----
-
-Part of WEIMER Software. Useful software, nothing else.  
-[weimersoftware.com](https://weimersoftware.com)

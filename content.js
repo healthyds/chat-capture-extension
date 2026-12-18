@@ -4,6 +4,12 @@
 (function() {
   'use strict';
 
+  // After an extension update the background page injects this script
+  // again into open tabs. The newest copy wins; older ones stop.
+  const INSTANCE = Math.random().toString(36).slice(2);
+  window.weimerCaptureInstance = INSTANCE;
+  const isCurrent = () => window.weimerCaptureInstance === INSTANCE && !!chrome.runtime?.id;
+
   const PLATFORM = detectPlatform();
   let lastSignature = '';
   let saveErrorShown = false;
@@ -36,7 +42,18 @@
     let cleaned = text;
     
     // Gemini conversation labels (multiple languages)
-    cleaned = cleaned.replace(/^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\s*\n+/i, '');
+    // Gemini puts a hidden label before each user message: the label, a
+    // cut-off preview ending in "…", a blank line, then the full text.
+    // Drop that whole first paragraph; else just the label itself.
+    const userLabel = /^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\b/i;
+    if (userLabel.test(cleaned)) {
+      const split = cleaned.match(/^[^\n]*\n\s*\n/);
+      if (split && /…|\.\.\.\s*$/.test(split[0].trim())) {
+        cleaned = cleaned.slice(split[0].length);
+      } else {
+        cleaned = cleaned.replace(/^(Du hast gesagt|You said|Tu as dit|Has dicho|Hai detto)\s*/i, '');
+      }
+    }
     cleaned = cleaned.replace(/^(Gemini|ChatGPT|Claude|Grok|DeepSeek)\s+(hat gesagt|said|a dit|dijo|ha detto)\s*\n+/i, '');
     
     // Grok thinking headers
@@ -220,6 +237,30 @@
     return messages;
   }
 
+  /**
+   * Gemini renders each turn as a <user-query> or <model-response>
+   * element, in order. The text lives in .query-text (user) and
+   * message-content (model); the whole element is a fallback.
+   */
+  function extractGeminiMessages() {
+    const messages = [];
+    document.querySelectorAll('user-query, model-response').forEach((el) => {
+      const isUser = el.tagName.toLowerCase() === 'user-query';
+      const body = isUser
+        ? el.querySelector('.query-text') || el
+        : el.querySelector('message-content') || el;
+      const text = cleanMessageText(body.innerText?.trim());
+      if (!text) return;
+      messages.push({
+        role: isUser ? 'user' : 'assistant',
+        content: text,
+        index: messages.length,
+        length: text.length
+      });
+    });
+    return messages;
+  }
+
   function extractGrokMessages() {
     const messages = [];
     const bubbles = document.querySelectorAll('.message-bubble');
@@ -285,6 +326,11 @@
     if (PLATFORM === 'grok') return extractGrokMessages();
     if (PLATFORM === 'chatgpt') return extractChatGPTMessages();
     if (PLATFORM === 'deepseek') return extractDeepSeekMessages();
+    if (PLATFORM === 'gemini') {
+      const gemini = extractGeminiMessages();
+      if (gemini.length > 0) return gemini;
+      // Page layout changed? Fall through to the copy-button extractor.
+    }
     
     // For unknown platforms (custom domains), try the universal
     // copy-button-based extractor. This works on any chat UI that
@@ -382,7 +428,7 @@
   }
 
   async function captureAndStore() {
-    if (!chrome.runtime?.id) return;
+    if (!isCurrent()) return;
     
     // Global pause check
     try {
@@ -544,6 +590,10 @@
 
   // Live observation
   const observer = new MutationObserver(() => {
+    if (!isCurrent()) {
+      observer.disconnect();
+      return;
+    }
     clearTimeout(window.weimerCaptureDebounce);
     window.weimerCaptureDebounce = setTimeout(captureAndStore, 1500);
   });

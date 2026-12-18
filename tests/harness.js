@@ -30,7 +30,7 @@ function makeStorage(initial = {}, { failSetFor } = {}) {
   };
 }
 
-function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor } = {}) {
+function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, querySelectorAll } = {}) {
   const u = new URL(url);
   const storage = makeStorage(initialStorage, { failSetFor });
   const sent = [];
@@ -38,7 +38,7 @@ function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor
   const document = {
     title: 'Test chat',
     body: {},
-    querySelectorAll: () => messages
+    querySelectorAll: querySelectorAll || (() => messages)
   };
   const context = {
     window, document, console: { log() {}, error() {} },
@@ -53,7 +53,7 @@ function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor
   vm.createContext(context);
   const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
   vm.runInContext(src, context);
-  return { debug: window.weimerDebug, storage: storage.data, sent };
+  return { window, debug: window.weimerDebug, storage: storage.data, sent };
 }
 
 module.exports = { loadContentScript };

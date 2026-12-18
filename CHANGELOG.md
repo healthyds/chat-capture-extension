@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failed save was silently ignored. It now shows a red "!" badge and a "Last save failed" note in the popup until the next good save.
 - A partly loaded or scrolled page could replace a fuller capture of the same chat with fewer messages. A shorter view whose messages all match the saved ones (from the start or the end) is now skipped; an edited chat still replaces it.
 - On custom domains, the copy-button extractor's alignment check could never run, because the button-count check always decided first. A user message with three or more buttons was read as the assistant's. Alignment now comes first.
+- Gemini user messages started with a hidden "You said" line holding a cut-off copy of the message. That line is now dropped.
+- Reloading or updating the extension cut off capture in chat tabs that were already open, until each tab was reloaded. The extension now starts capture again in those tabs after an update.
 - The limit check no longer reads and serialises all of storage on every save; it uses `getBytesInUse`.
 
 ### Added
+- A Gemini extractor that reads each turn from Gemini's `user-query` and `model-response` elements. Gemini used to rely on the copy-button guesswork. If those elements are missing, it falls back to the old way.
 - `firstSeenAt` on each capture: when the chat was first captured. It is kept on later saves; for captures from 1.0.0 it starts as their `capturedAt`.
 - Node tests for conversation IDs (`node --test`).
 
