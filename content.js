@@ -310,17 +310,79 @@
     };
   }
 
-  function extractConversationId() {
-    // Try common URL patterns
-    const patterns = [
-      /\/(?:chat|c)\/([a-f0-9-]+)/,  // claude.ai, chat.openai.com
-      /\/(?:chat|conversation)\/([a-zA-Z0-9-]+)/, // generic
-    ];
-    for (const p of patterns) {
-      const match = window.location.pathname.match(p);
+  // Known platforms: where the conversation ID sits in the URL path.
+  // Each ID must be at least 8 characters, so a path segment like the "s"
+  // in DeepSeek's /a/chat/s/<id> can never be taken for an ID.
+  const ID_PATTERNS = {
+    claude:   [/^\/chat\/([0-9a-z-]{8,})/i],
+    chatgpt:  [/\/c\/([0-9a-z-]{8,})/i],                       // /c/<id>, /g/<gpt>/c/<id>
+    deepseek: [/\/chat\/s\/([0-9a-z-]{8,})/i],                  // /a/chat/s/<id>, /chat/s/<id>
+    gemini:   [/^(?:\/u\/\d+)?\/(?:app|gem\/[^/]+)\/([0-9a-z_-]{8,})/i], // /app/<id>, /u/1/app/<id>, /gem/<gem>/<id>
+    grok:     [/\/(?:c|chat)\/([0-9a-z-]{8,})/i]
+  };
+
+  // Custom domains: common chat URL shapes (Open WebUI, LibreChat, ...).
+  const GENERIC_ID_PATTERNS = [
+    /\/(?:c|chat|chats|conversation|conversations|thread|threads)\/([0-9a-z_-]{8,})/i
+  ];
+
+  /**
+   * Derive a stable conversation ID from a URL.
+   * Returns null when the URL holds no conversation ID (for example a
+   * new chat that has not been given one yet). Callers must not save
+   * such a page under a shared key, or chats overwrite each other.
+   */
+  function conversationIdFromUrl(url, platform) {
+    let path;
+    try {
+      path = new URL(url).pathname;
+    } catch (e) {
+      return null;
+    }
+    const known = ID_PATTERNS[platform];
+    for (const p of (known || GENERIC_ID_PATTERNS)) {
+      const match = path.match(p);
       if (match) return match[1];
     }
-    return null;
+    if (known) return null;
+    // Unknown site with no recognisable ID: fall back to the path itself,
+    // so each page still gets its own key. The bare root is skipped.
+    const trimmed = path.replace(/\/+$/, '');
+    if (!trimmed) return null;
+    return 'path' + trimmed.replace(/[^0-9a-zA-Z_-]+/g, '_');
+  }
+
+  function extractConversationId() {
+    return conversationIdFromUrl(window.location.href, PLATFORM);
+  }
+
+  /**
+   * One-time repair of captures saved by v1.0.0 under broken keys:
+   * every DeepSeek chat was saved as "capture_s_deepseek" and every
+   * Gemini chat (and any chat without an ID) as "capture_unknown_<platform>".
+   * Each such key holds only the last chat written to it; the stored URL
+   * tells us its real ID, so move it to its proper key.
+   */
+  async function migrateLegacyKeys() {
+    const legacyKeys = [`capture_unknown_${PLATFORM}`];
+    if (PLATFORM === 'deepseek') legacyKeys.push('capture_s_deepseek');
+    try {
+      const stored = await chrome.storage.local.get(legacyKeys);
+      for (const oldKey of Object.keys(stored)) {
+        const data = stored[oldKey];
+        const id = data && data.url ? conversationIdFromUrl(data.url, PLATFORM) : null;
+        if (!id) continue; // cannot tell which chat it was; leave it as is
+        const newKey = `capture_${id}_${PLATFORM}`;
+        const existing = (await chrome.storage.local.get(newKey))[newKey];
+        if (!existing || (existing.timestamp || 0) < (data.timestamp || 0)) {
+          await chrome.storage.local.set({ [newKey]: { ...data, conversationId: id } });
+        }
+        await chrome.storage.local.remove(oldKey);
+        log(`Moved ${oldKey} to ${newKey}`);
+      }
+    } catch (e) {
+      console.error('[WEIMER] Legacy key migration failed:', e);
+    }
   }
 
   async function captureAndStore() {
@@ -365,6 +427,7 @@
     const info = getConversationInfo();
     
     if (messages.length === 0) return;
+    if (!info.conversationId) return; // no ID yet (new or temporary chat): saving would overwrite another chat
     
     const signature = `${info.conversationId}-${messages.length}-${messages.map(m => m.length).join(',')}`;
     if (signature === lastSignature) return;
@@ -384,7 +447,7 @@
     };
     
     try {
-      const key = `capture_${info.conversationId || 'unknown'}_${info.platform}`;
+      const key = `capture_${info.conversationId}_${info.platform}`;
       await chrome.storage.local.set({ [key]: data });
       
       chrome.runtime.sendMessage({
@@ -421,6 +484,8 @@
     }
   }
 
+  migrateLegacyKeys();
+
   // Initial capture with retry
   let initialTries = 0;
   const initialInterval = setInterval(() => {
@@ -443,7 +508,8 @@
   window.weimerDebug = {
     capture: captureAndStore,
     extract: extractMessages,
-    info: getConversationInfo
+    info: getConversationInfo,
+    idFromUrl: conversationIdFromUrl
   };
 
   log(`active on ${PLATFORM}`);
