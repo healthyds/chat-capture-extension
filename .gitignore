@@ -14,3 +14,4 @@
 
 # Ignore generated preview files (regenerate from icon.svg)
 icon-preview.svg
+*.xpi

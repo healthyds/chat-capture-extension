@@ -43,9 +43,11 @@ async function isDomainEnabled(pattern) {
 }
 
 async function enableDomain(pattern) {
+  // Ask only for the site. 'scripting' is already granted at install, and
+  // Firefox refuses a request that names a permission not declared optional.
+  // Keep this the first await, so Firefox still sees it as a user action.
   const granted = await chrome.permissions.request({
-    origins: [pattern],
-    permissions: ['scripting']
+    origins: [pattern]
   });
   if (granted) {
     await registerContentScript(pattern);

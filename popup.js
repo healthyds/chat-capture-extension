@@ -116,8 +116,14 @@ document.getElementById('export').addEventListener('click', async () => {
   const a = document.createElement('a');
   a.href = url;
   a.download = `orgmem-captures-${new Date().toISOString().slice(0,10)}.json`;
+  // Firefox can drop a download whose link isn't in the page or whose
+  // blob URL is revoked straight after the click, so attach the link and
+  // revoke a little later.
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 });
 
 document.getElementById('clear').addEventListener('click', async () => {
