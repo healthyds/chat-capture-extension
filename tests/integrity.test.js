@@ -359,3 +359,149 @@ test('Claude resumes from a saved 38-row conversation when a new page renumbers 
   assert.equal(grown.coverage,'complete');
   assert.deepEqual(grown.messages.map(m=>m.content),Array.from({length:40},(_,i)=>'Row '+(i+1)));
 });
+
+test('Missing Claude tail is retained without reassigning local page numbers',async()=>{
+  const show=growingClaude();
+  const first=await show(1,62);
+  const gap=await show(25,32,32,0,38);
+  assert.equal(gap.coverage,'partial');
+  assert.equal(gap.lastCompleteAt,first.capturedAt);
+  assert.deepEqual(gap.messages,first.messages);
+  assert.equal(gap.unplaced[0][0].content,'Row 63');
+  assert.equal((await show(1,62)).coverage,'partial');
+  const bridged=await show(38,64,64,0,6);
+  assert.equal(bridged.coverage,'complete');
+  assert.equal(bridged.unplaced,undefined);
+  assert.deepEqual(bridged.messages.map(m=>m.content),Array.from({length:70},(_,i)=>'Row '+(i+1)));
+});
+
+test('A Claude prompt survives closing before the streaming answer finishes',async()=>{
+  const rows=(n,stream)=>parse('<main data-conv-id="aaaaaaaa">'+Array.from({length:n},(_,i)=>
+    '<article aria-posinset="'+(i+1)+'" aria-setsize="'+n+'"><div data-testid="'+(i%2?'assistant':'user')+
+    '-message"'+(i===3&&stream?' data-is-streaming="true"':'')+'>Row '+(i+1)+'</div></article>').join('')+'</main>');
+  let root=rows(2);
+  const env=loadContentScript('https://claude.ai/chat/aaaaaaaa',{querySelectorAll:s=>root.querySelectorAll(s)});
+  await env.debug.capture();
+  const key='capture_aaaaaaaa_claude';
+  const last=env.storage[key].capturedAt;
+  root=rows(4,true);
+  await env.debug.capture();
+  assert.ok(env.storage[key].pendingSince);
+  assert.equal(env.storage[key].coverage,'partial');
+  assert.equal(env.storage[key].lastCompleteAt,last);
+  assert.equal(env.storage[key].messageCount,3);
+  root=rows(4,false);
+  await env.debug.capture();
+  assert.equal(env.storage[key].pendingSince,undefined);
+  assert.equal(env.storage[key].coverage,'complete');
+});
+
+test('Early ChatGPT check saves only the prompt and clears it on completion',async()=>{
+  let mutate;
+  const callbacks=[];
+  const env=setup(thread('aaaaaaaa',pair(1)),{configure:ctx=>{
+    ctx.MutationObserver=class{constructor(cb){mutate=cb;}observe(){}};
+    ctx.setTimeout=(cb,ms)=>{ callbacks.push([cb,ms]);return callbacks.length; };
+  }});
+  await env.debug.capture();
+  const last=env.storage[key].capturedAt;
+  env.render(thread('aaaaaaaa',pair(1)+'<article data-turn-key="2"><div data-user-message-bubble="">Q2</div></article>'));
+  mutate();
+  callbacks.find(x=>x[1]===150)[0]();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(env.storage[key].pendingSince);
+  assert.equal(env.storage[key].lastCompleteAt,last);
+  assert.equal(env.storage[key].messageCount,3);
+  env.render(thread('aaaaaaaa',pair(1)+pair(2)));
+  await env.debug.capture();
+  assert.equal(env.storage[key].pendingSince,undefined);
+  assert.equal(env.storage[key].coverage,'complete');
+});
+
+test('A sparse Claude view alone cannot prove completeness',async()=>{
+  const env=claudeTranscript(73);
+  await env.debug.capture(true);
+  assert.equal(env.storage.capture_aaaaaaaa_claude,undefined);
+});
+
+test('Claude retries a stale row count and ignores the blank answer placeholder',async()=>{
+  let mutate, root;
+  const timers=[];
+  const page=(size,pending)=>parse('<main data-conv-id="aaaaaaaa">'+['one','two','three',pending?'':'four'].map((text,i)=>
+    '<article aria-posinset="'+(i+1)+'" aria-setsize="'+size+'"><div data-testid="'+(i%2?'assistant':'user')+'-message">'+text+'</div></article>'
+  ).join('')+'</main>');
+  root=page(2,true);
+  const env=loadContentScript('https://claude.ai/chat/aaaaaaaa',{querySelectorAll:s=>root.querySelectorAll(s),
+    configure:ctx=>{
+      ctx.MutationObserver=class{constructor(cb){mutate=cb;} observe(){}};
+      ctx.setTimeout=(cb,ms)=>{timers.push([cb,ms]);return timers.length;};
+    }});
+  mutate();
+  timers.find(x=>x[1]===150)[0]();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(env.storage.capture_aaaaaaaa_claude,undefined);
+  root=page(4,true);
+  timers.find(x=>x[1]===480)[0]();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(env.storage.capture_aaaaaaaa_claude.messageCount,3);
+  assert.ok(env.storage.capture_aaaaaaaa_claude.pendingSince);
+  root=page(4,false);
+  await env.debug.capture();
+  assert.equal(env.storage.capture_aaaaaaaa_claude.coverage,'complete');
+});
+
+test('Claude full sweep can use sparse windows with two overlapping prepends',async()=>{
+  let count=32;
+  const scroller={clientHeight:1000,scrollTop:2200,isConnected:true,contains:()=>true,
+    get scrollHeight(){return count*100;}};
+  const env=loadContentScript('https://claude.ai/chat/aaaaaaaa',{
+    configure:ctx=>{
+      ctx.window.addEventListener=ctx.window.removeEventListener=()=>{};
+      ctx.getComputedStyle=()=>({overflowY:'auto',flexDirection:'column'});
+      ctx.setTimeout=f=>{
+        if(scroller.scrollTop<600 && count<74){
+          const next=Math.min(count+32,74);
+          scroller.scrollTop+=(next-count)*100;
+          count=next;
+        }
+        queueMicrotask(f);
+      };
+    },
+    querySelectorAll:s=>{
+      const start=Math.floor(scroller.scrollTop/100)+1;
+      const html=Array.from({length:count},(_,i)=>{
+        const n=i+1;
+        if(n<count-2 && (n<start || n>start+12))return '';
+        return '<article aria-posinset="'+n+'" aria-setsize="'+count+'"><div data-testid="'+
+          (n%2?'user':'assistant')+'-message">Row '+(n+74-count)+'</div></article>';
+      }).join('');
+      const root=parse('<main data-conv-id="aaaaaaaa">'+html+'</main>');
+      root.parentElement=scroller;scroller.matches=()=>false;
+      return root.querySelectorAll(s);
+    }
+  });
+  await env.debug.capture(true);
+  assert.deepEqual(env.storage.capture_aaaaaaaa_claude.messages.map(m=>m.content),Array.from({length:74},(_,i)=>'Row '+(i+1)));
+});
+
+test('A tall Claude reply leaves one confirmed answer at the local end',async()=>{
+  const show=growingClaude();
+  await show(1,96);
+  await show(29,38,38,0,58);
+  const prompt=await show(38,39,40,0,58);
+  assert.equal(prompt.messages.length,97);
+  assert.ok(prompt.pendingSince);
+  const full=await show(38,40,40,0,58);
+  assert.equal(full.coverage,'complete');
+  assert.deepEqual(full.messages.map(m=>m.content),Array.from({length:98},(_,i)=>'Row '+(i+1)));
+});
+
+test('One overlapping answer on a different Claude page cannot close a gap',async()=>{
+  const show=growingClaude();
+  await show(1,96);
+  const d=await show(38,40,40,0,58);
+  assert.equal(d.coverage,'partial');
+  assert.equal(d.messages.length,96);
+  assert.equal(d.unplaced.length,1);
+  assert.equal(d.unplaced[0].at(-1).content,'Row 98');
+});

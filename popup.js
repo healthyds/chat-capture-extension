@@ -8,6 +8,33 @@ function escapeHtml(value) {
 }
 
 
+// Construct links from the two supported providers and a permanent ID.
+// Never navigate to an arbitrary URL from a stored or imported record.
+function recoveryUrl(c) {
+  if (!/^[a-z0-9-]{8,128}$/i.test(c.conversationId || '') ||
+      c.conversationId === 'local-chatgpt') return null;
+  const base = c.platform === 'claude' ? 'https://claude.ai/chat/' :
+    c.platform === 'chatgpt' ? 'https://chatgpt.com/c/' : null;
+  return base ? base + c.conversationId : null;
+}
+
+function needsReview(c) {
+  return c.coverage === 'partial' || c.coverage === 'conflict';
+}
+
+function warning(c) {
+  if (!needsReview(c)) return '';
+  const why = c.coverage === 'conflict' ? 'Conflicting messages. Review the current branch.' :
+    c.unplaced?.length || c.fragments?.length ? 'History gap. Check the latest reply and capture the full chat.' :
+    c.pendingSince ? 'Reply pending. Return to this chat before exporting.' :
+    'Partial history. Check the beginning and end.';
+  const last = c.lastCompleteAt ? new Date(c.lastCompleteAt).toLocaleString() : 'Unknown';
+  const url = recoveryUrl(c);
+  return `<div class="capture-warning">${why}<br>Last complete save &middot; ${escapeHtml(last)}
+    ${url ? `<br><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Reopen chat</a>` : ''}
+    </div>`;
+}
+
 async function loadToggleState() {
   const r = await chrome.storage.local.get(['captureEnabled', 'limitReached', 'lastSaveError']);
   // Default: ON (if never set)
@@ -88,6 +115,7 @@ async function loadCaptures() {
         <div class="messages-count">
           <strong>${u}</strong> User · <strong>${a}</strong> Assistant · ${escapeHtml(c.coverage || "unverified")}
         </div>
+        ${warning(c)}
         <div class="url">${escapeHtml(c.title || c.url)}</div>
       </div>
     `;
@@ -105,10 +133,18 @@ document.getElementById('captureFull').addEventListener('click', async (event) =
   status.textContent = 'Reading this chat. Keep it visible. Scroll or type to stop.';
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const before = await chrome.tabs.sendMessage(tab.id, {type:'CAPTURE_STATUS'});
     const result = await chrome.tabs.sendMessage(tab.id, { type: 'CAPTURE_FULL_CHAT' });
-    status.textContent = result?.coverage === 'complete'
-      ? 'Saved ' + result.count + ' messages from this chat.'
-      : 'Could not verify the full chat. Check capture settings and retry when the page is ready.';
+    if (result?.coverage === 'complete') {
+      status.textContent = 'Verified and saved ' + result.count + ' messages.';
+    } else {
+      status.textContent = 'Full pass stopped. Checking the latest save…';
+      await new Promise(resolve => setTimeout(resolve, 3200));
+      const reply = await chrome.tabs.sendMessage(tab.id, {type:'CAPTURE_STATUS'});
+      status.textContent = before?.id && reply?.id === before.id && reply.saved && reply.saved !== before.saved
+        ? 'Full pass stopped. Passive capture saved ' + reply.count + ' messages (' + reply.coverage + '). Check both ends.'
+        : 'Could not verify the full chat. Keep your backup and retry when the page is ready.';
+    }
     await loadCaptures();
   } catch {
     status.textContent = 'Enable capture for this site and reload a ChatGPT or Claude conversation.';
@@ -128,6 +164,8 @@ document.getElementById('export').addEventListener('click', async () => {
     return;
   }
   
+  const count = captures.filter(needsReview).length;
+  if (count && !confirm(count + ' chat(s) may be incomplete. Export a backup anyway?')) return;
   const json = JSON.stringify(captures, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

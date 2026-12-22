@@ -81,6 +81,12 @@ Ordinary capture reads the mounted conversation without moving the viewport. A p
 - **Complete** means the extension saw a paired, bounded view of the displayed branch. For Claude it checks positions, text and roles across overlapping views. A page can report a count that excludes older messages. For a long ChatGPT chat it checks overlap and waits for the top to stop moving. A site can still hide content or load it late. This is a browser observation, without independent provider confirmation.
 - **Conflict** means the views disagree. Review the current branch before replacing the snapshot. **Unverified** includes older exports and platforms without coverage checks.
 
+**Reply pending** means the browser saw a submitted question without a saved answer. Leave its tab open or use **Reopen chat** to load the provider page in a new tab. A closed tab cannot observe later replies. If you leave before the prompt reaches the page, even the pending warning may be missed.
+
+**History gap** means the current page could not be joined to a saved section. Claude may number the last page from one again. The extension keeps disconnected text in `fragments` or, for a Claude page without reliable positions, `unplaced`. Check the count in the profile that will export. Each profile has separate storage. Back up the JSON before running a full pass.
+
+`pendingSince` is the time the pending question was observed and `lastCompleteAt` is the last known complete local save. Earlier versions may lack these timestamps. The export confirmation lets you save a backup with incomplete chats.
+
 For a chat that was open from the beginning, let the last reply finish and allow a few seconds for the local save. Check the count and final reply before relying on the export. A chat first opened after it grew long can be missing its beginning. A fresh profile cannot automatically reconstruct messages it never saw.
 
 For a long ChatGPT or Claude thread, export a backup first. Open the conversation, let it finish responding, and click **Capture full chat**. This action scrolls the active page. It can take minutes. Keep the tab visible. Using the mouse wheel, typing or clicking the page cancels the pass. A completed pass replaces the local record with the displayed branch. If it stops, retry when the page is ready. For important archives, compare with a provider export.
