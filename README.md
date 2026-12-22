@@ -77,9 +77,11 @@ After installation:
 
 Ordinary capture reads the mounted conversation without moving the viewport. A page can unload earlier turns. Read the coverage shown next to each chat in the popup.
 
-- **Partial** means the available view could not establish both ends or a response was still missing. For ChatGPT, disjoint runs stay separate until an overlapping view connects them. Only the main run is in `messages`. The optional `fragments` field holds the other runs for recovery.
-- **Complete** means the extension saw a paired, bounded view of the displayed branch. For Claude it checks transcript positions and the advertised total. For a long ChatGPT chat it checks overlap and waits for the top to stop moving. A site can still hide content or load it late. This is a browser observation, without independent provider confirmation.
+- **Partial** means the available view could not establish both ends or a response was still missing. For ChatGPT and numbered Claude transcripts, disjoint runs stay separate until an overlapping view connects them. Only the main run is in `messages`. The optional `fragments` field holds the other runs for recovery.
+- **Complete** means the extension saw a paired, bounded view of the displayed branch. For Claude it checks positions, text and roles across overlapping views. A page can report a count that excludes older messages. For a long ChatGPT chat it checks overlap and waits for the top to stop moving. A site can still hide content or load it late. This is a browser observation, without independent provider confirmation.
 - **Conflict** means the views disagree. Review the current branch before replacing the snapshot. **Unverified** includes older exports and platforms without coverage checks.
+
+For a chat that was open from the beginning, let the last reply finish and allow a few seconds for the local save. Check the count and final reply before relying on the export. A chat first opened after it grew long can be missing its beginning. A fresh profile cannot automatically reconstruct messages it never saw.
 
 For a long ChatGPT or Claude thread, export a backup first. Open the conversation, let it finish responding, and click **Capture full chat**. This action scrolls the active page. It can take minutes. Keep the tab visible. Using the mouse wheel, typing or clicking the page cancels the pass. A completed pass replaces the local record with the displayed branch. If it stops, retry when the page is ready. For important archives, compare with a provider export.
 

@@ -865,6 +865,90 @@
     return { messages: windows[0], fragments: windows.slice(1) };
   }
 
+  // Claude recycles transcript rows. Use positions only within the same
+  // conversation and require matching text and roles in the overlap.
+  // A turn can start off screen, leaving its answer as the first visible row.
+  function joinClaudeRows(existing, sample) {
+    let { start, total } = sample;
+
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(total) ||
+        sample.messages.some((m,i) => m.role !== ((start + i) % 2 ? 'user' : 'assistant'))) return null;
+
+    // On reopen, the site may number just the last page from 1. Only
+    // translate those numbers when a unique, exact overlap connects it to
+    // the stored prefix. Repeated or edited text is not an anchor.
+    const anchored = existing?.coverage === 'complete' || existing?.claudeRows?.verified;
+    const previous = existing?.messages;
+    if (anchored && !sample.complete && start <= previous.length) {
+      const agrees = offset => sample.messages.every((m,i) => {
+        const old = previous[start - 1 + i + offset];
+        return !old || (m.role === old.role && m.content === old.content);
+      });
+      if (total < previous.length || !agrees(0)) {
+        const offsets = [];
+        for (let shift = 2; shift <= previous.length - start - 1; shift += 2) {
+          if (total + shift >= previous.length && agrees(shift)) offsets.push(shift);
+        }
+        if (offsets.length === 1 && sample.messages.length >= 2) {
+          start += offsets[0];
+          total += offsets[0];
+        }
+      }
+    }
+    let incoming = { start, messages: sample.messages };
+    const runs = [];
+    if (existing && !sample.complete) {
+      const starts = existing.claudeRows?.starts || (existing.coverage === 'complete' ? [1] : []);
+      if (!starts.length) {
+        // A pre-upgrade partial has no trustworthy position. Keep it for
+        // review unless this observation contains it at the same boundary.
+        if (!isPartialView(existing.messages, sample.messages) &&
+            JSON.stringify(existing.messages) !== JSON.stringify(sample.messages)) {
+          return {messages:existing.messages, fragments:[sample.messages], coverage:'conflict'};
+        }
+      }
+      for (const [i, position] of starts.entries()) {
+        const saved = i ? existing.fragments[i-1] : existing.messages;
+        const lo = Math.max(position, incoming.start);
+        const hi = Math.min(position + saved.length, incoming.start + incoming.messages.length);
+        if (position + saved.length - 1 > total) return null; // transient shrink
+        if (hi <= lo) {
+          runs.push({start:position, messages:saved});
+          continue;
+        }
+        for (let j = lo; j < hi; j++) {
+          const a = saved[j-position], b = incoming.messages[j-incoming.start];
+          if (a.role !== b.role || a.content !== b.content) {
+            return {messages:existing.messages, fragments:[...(existing.fragments || []), sample.messages], coverage:'conflict'};
+          }
+        }
+        const first = Math.min(position, incoming.start);
+        const combined = position < incoming.start
+          ? saved.slice(0, incoming.start-position).concat(incoming.messages)
+          : incoming.messages.slice();
+        if (position + saved.length > first + combined.length) {
+          combined.push(...saved.slice(first + combined.length - position));
+        }
+        incoming = { start:first, messages:combined };
+      }
+    }
+    // A standalone answer cannot be imported. Keep its question if the
+    // overlap above established it, otherwise start at the next prompt.
+    if (incoming.start % 2 === 0) {
+      incoming.start++;
+      incoming.messages = incoming.messages.slice(1);
+    }
+    if (!incoming.messages.length) return null;
+    incoming.messages = incoming.messages.map((m,index) => ({...m,index}));
+    runs.push(incoming);
+    runs.sort((a,b) => a.start - b.start);
+    const messages = runs[0].messages;
+    const verified = runs[0].start === 1 && (!!anchored || !sample.scroller);
+    const complete = verified && runs.length === 1 && messages.length === total && paired(messages);
+    return { messages, fragments:runs.slice(1).map(run => run.messages),
+      coverage:complete ? 'complete' : 'partial', claudeRows:{starts:runs.map(run=>run.start),total,verified} };
+  }
+
   const paired = messages => messages.length > 0 && messages.length % 2 === 0 &&
     messages.every((m,i) => m.role === (i % 2 ? 'assistant' : 'user') &&
       (!i || i % 2 === 0 || m.turnKey === messages[i - 1].turnKey));
@@ -889,8 +973,10 @@
         rows.every((r,i) => Number(r?.getAttribute('aria-posinset')) === start+i &&
           Number(r?.getAttribute('aria-setsize')) === total && start+i <= total);
       const streaming = nodes.some(n => attr(n,'data-is-streaming') === 'true');
-      const complete = ordered && !streaming && start === 1 && total === messages.length && paired(messages);
-      return { messages, complete, start, total, ordered, streaming, node: nodes[0] };
+      // aria-setsize can be the size of a page, even if all its rows mount.
+      const scroller = findScroller(nodes[0]);
+      const complete = !scroller && ordered && !streaming && start === 1 && total === messages.length && paired(messages);
+      return { messages, complete, start, total, ordered, streaming, scroller, node: nodes[0] };
     }
     const messages = extractMessages();
     if (PLATFORM !== 'chatgpt') return { messages };
@@ -922,7 +1008,7 @@
     const valid = () => !stopped && isCurrent() && !document.hidden && scroller.isConnected &&
       id === extractConversationId();
     events.forEach(e => window.addEventListener(e, stop, { capture: true, passive: true }));
-    const rows = new Map();
+    let rows = new Map();
     let messages = [], total, bottomReached = false;
     try {
       scroller.scrollTop = bottom();
@@ -950,7 +1036,24 @@
           messages = mergeTurns(messages, snapshot.messages);
           if (!messages) return null;
         } else {
-          if (!snapshot.ordered || (total && snapshot.total !== total)) return null;
+          if (!snapshot.ordered || snapshot.total < total) return null;
+          // Older pages are prepended. Check the shifted rows against the
+          // new view before trusting their new indices.
+          if (total && snapshot.total > total) {
+            const shift = snapshot.total - total;
+            const moved = new Map();
+            let common = 0;
+            for (const [slot, old] of rows) {
+              const next = snapshot.messages[slot + shift - snapshot.start];
+              if (next) {
+                if (old.role !== next.role || old.content !== next.content) return null;
+                common++;
+              }
+              moved.set(slot + shift, old);
+            }
+            if (common < 2) return null;
+            rows = moved;
+          }
           total = snapshot.total;
           for (const [i,m] of snapshot.messages.entries()) {
             const slot = snapshot.start + i;
@@ -1035,7 +1138,7 @@
     if (!initial.messages.length || initial.streaming) return;
     const sample = manual ? await fullView(id, initial) : initial;
     if (!sample || !valid()) return;
-    const signature = JSON.stringify([id, sample.complete, sample.messages]);
+    const signature = JSON.stringify([id, sample.complete, sample.start, sample.total, sample.messages]);
     if (!manual && signature === lastSignature) return;
 
     const key = `capture_${id}_${PLATFORM}`;
@@ -1047,14 +1150,23 @@
     let fragments = [];
     let coverage = sample.complete ? 'complete' : 'partial';
 
+    let claudeRows;
+    let startVerified = false;
+    if (!manual && existing?.coverage === 'conflict') return;
+    if (PLATFORM === 'claude' && !manual && sample.ordered) {
+      const result = joinClaudeRows(existing, sample);
+      if (!result) return;
+      ({messages, fragments, coverage, claudeRows} = result);
+    } else if (PLATFORM === 'claude' && !manual && sample.total > 0) {
+      return; // a numbered row is still loading or missing
+    }
     if (scoped && messages.some((m,i) => m.role !== (i % 2 ? 'assistant' : 'user'))) return;
     if (PLATFORM === 'chatgpt' && allKeyed(messages)) {
       if (!mergeTurns([], messages) || messages.some((m,i) =>
         i % 2 && messages[i-1].turnKey !== m.turnKey)) return;
     }
-    if (existing && !manual) {
+    if (existing && !manual && !claudeRows && coverage !== 'conflict') {
       const previous = existing.messages;
-      if (existing.coverage === 'conflict') return;
       if (PLATFORM === 'chatgpt' && allKeyed(previous) && allKeyed(messages)) {
         // A legacy record may already contain an unrelated thread. Never
         // carry its unobserved turns into a new version of the transcript.
@@ -1068,9 +1180,12 @@
             coverage = 'conflict';
           } else {
             ({ messages, fragments } = result);
+            // A save between prompt and reply is partial, even if we saw
+            // the beginning. Retain that evidence across the pending turn.
+            startVerified = !fragments.length && messages[0].turnKey === previous[0].turnKey &&
+              (existing.coverage === 'complete' || existing.startVerified === true);
             if (fragments.length) coverage = 'partial';
-            else if (existing.coverage === 'complete' && paired(messages) &&
-                messages[0].turnKey === previous[0].turnKey) coverage = 'complete';
+            else if (startVerified && paired(messages)) coverage = 'complete';
           }
         }
         if (coverage === 'conflict') {
@@ -1086,6 +1201,8 @@
       ...info,
       ...(scoped ? { schemaVersion: 2, coverage } : {}),
       ...(fragments.length ? { fragments } : {}),
+      ...(claudeRows ? { claudeRows } : {}),
+      ...(startVerified && coverage === 'partial' ? { startVerified } : {}),
       messageCount: messages.length,
       userMessages: messages.filter(m => m.role === 'user').length,
       assistantMessages: messages.filter(m => m.role === 'assistant').length,

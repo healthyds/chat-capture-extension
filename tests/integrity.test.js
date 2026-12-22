@@ -218,3 +218,144 @@ test('Claude missing middle row blocks the full pass', async()=>{
   await env.debug.capture(true);
   assert.equal(env.storage.capture_aaaaaaaa_claude,undefined);
 });
+
+function growingClaude() {
+  let root = parse('');
+  const env = loadContentScript('https://claude.ai/chat/aaaaaaaa', {
+    querySelectorAll: s => root.querySelectorAll(s)
+  });
+  return async (first, last, total=last, edited=0, offset=0) => {
+    const html = Array.from({length:last-first+1},(_,i)=>{
+      const n=first+i;
+      return '<article aria-posinset="'+n+'" aria-setsize="'+total+'">'+
+        '<div data-testid="'+(n%2?'user':'assistant')+'-message">'+(n===edited?'Edit ':'Row ')+(n+offset)+'</div></article>';
+    }).join('');
+    root=parse('<main data-conv-id="aaaaaaaa">'+html+'</main>');
+    await env.debug.capture();
+    return env.storage.capture_aaaaaaaa_claude;
+  };
+}
+
+test('Claude retains earlier rows as the mounted window starts on an answer', async()=>{
+  const show = growingClaude();
+  await show(1,12);
+  for(const [start,total] of [[10,14],[10,16],[10,18],[10,20],[10,22],
+    [19,24],[19,26],[19,28],[19,30],[28,32],[28,34],[28,36],[28,38]]) {
+    const d = await show(start,total);
+    assert.equal(d.coverage,'complete');
+    assert.deepEqual(d.messages.map(m=>m.content),Array.from({length:total},(_,i)=>'Row '+(i+1)));
+    assert.ok(d.messages.every((m,i)=>m.index===i && !m.turnKey));
+  }
+});
+
+test('Claude cold views stay partial until the whole sequence is connected', async()=>{
+  const show = growingClaude();
+  let d = await show(28,38);
+  assert.equal(d.coverage,'partial');
+  assert.equal(d.messages[0].content,'Row 29');
+  d = await show(1,12,38);
+  assert.equal(d.coverage,'partial');
+  assert.equal(d.fragments[0][0].content,'Row 29');
+  d = await show(10,31,38);
+  assert.equal(d.coverage,'complete');
+  assert.deepEqual(d.messages.map(m=>m.content),Array.from({length:38},(_,i)=>'Row '+(i+1)));
+  assert.equal(d.fragments,undefined);
+});
+
+test('Claude detects an increased total even when the visible text did not change', async()=>{
+  const show = growingClaude();
+  assert.equal((await show(1,12)).coverage,'complete');
+  assert.equal((await show(1,12,14)).coverage,'partial');
+  assert.equal((await show(9,14)).coverage,'complete');
+});
+
+test('Claude refuses to merge mismatching replies at the same position',async()=>{
+  const show=growingClaude();
+  await show(1,12);
+  const d=await show(10,14,14,10);
+  assert.equal(d.coverage,'conflict');
+  assert.equal(d.messages[9].content,'Row 10');
+  assert.equal(d.fragments[0][0].content,'Edit 10');
+});
+
+test('Claude does not treat adjacent, disjoint ranges as verified overlap',async()=>{
+  const show=growingClaude();
+  await show(1,8);
+  const d=await show(9,16);
+  assert.equal(d.coverage,'partial');
+  assert.equal(d.messages.length,8);
+  assert.equal(d.fragments[0].length,8);
+  assert.equal((await show(7,10,16)).coverage,'complete');
+});
+
+test('A pending prompt does not erase evidence of the beginning of a ChatGPT thread',async()=>{
+  const env=setup(thread('aaaaaaaa',pair(1)));
+  await env.debug.capture();
+  assert.equal(env.storage[key].coverage,'complete');
+  env.render(thread('aaaaaaaa',pair(1)+'<article data-turn-key="2"><div data-user-message-bubble="">Q2</div></article>'));
+  await env.debug.capture();
+  assert.equal(env.storage[key].coverage,'partial');
+  // Place the first pair outside the mounted window. A scrollable page
+  // cannot establish a beginning from this view alone.
+  env.render(pair(2));
+  await env.debug.capture();
+  assert.equal(env.storage[key].coverage,'complete');
+  assert.deepEqual(env.storage[key].messages.map(m=>m.content),['Q1','OK','Q2','OK']);
+  env.render(pair(5));
+  await env.debug.capture();
+  assert.equal(env.storage[key].coverage,'partial');
+});
+
+function pagedClaude(changeAnswer) {
+  let loaded = false;
+  const scroller = {
+    clientHeight: 1000, scrollTop: 2200, isConnected:true, contains:()=>true,
+    get scrollHeight(){return loaded ? 4000 : 3200;}
+  };
+  return loadContentScript('https://claude.ai/chat/aaaaaaaa',{
+    configure:ctx=>{
+      ctx.window.addEventListener=ctx.window.removeEventListener=()=>{};
+      ctx.getComputedStyle=()=>({overflowY:'auto',flexDirection:'column'});
+      ctx.setTimeout=f=>{if(scroller.scrollTop<1000)loaded=true;queueMicrotask(f);};
+    },
+    querySelectorAll:selector=>{
+      const size=loaded?40:32;
+      const html=Array.from({length:size},(_,i)=>{
+        const row=i+1, n=row+40-size;
+        const text=loaded && changeAnswer && n===20 ? 'changed' : 'Row '+n;
+        return '<article aria-posinset="'+row+'" aria-setsize="'+size+'">'+
+          '<div data-testid="'+(n%2?'user':'assistant')+'-message">'+text+'</div></article>';
+      }).join('');
+      const root=parse('<main data-conv-id="aaaaaaaa">'+html+'</main>');
+      root.parentElement=scroller;
+      scroller.matches=()=>false;
+      return root.querySelectorAll(selector);
+    }
+  });
+}
+
+test('Claude may initially mount a whole page of 32 rows and then prepend eight more',async()=>{
+  const env=pagedClaude(false);
+  await env.debug.capture();
+  assert.equal(env.storage.capture_aaaaaaaa_claude.coverage,'partial');
+  await env.debug.capture(true);
+  const d=env.storage.capture_aaaaaaaa_claude;
+  assert.equal(d.coverage,'complete');
+  assert.deepEqual(d.messages.map(m=>m.content),Array.from({length:40},(_,i)=>'Row '+(i+1)));
+});
+
+test('Changed content during pagination cancels the full pass',async()=>{
+  const env=pagedClaude(true);
+  await env.debug.capture(true);
+  assert.equal(env.storage.capture_aaaaaaaa_claude,undefined);
+});
+
+test('Claude resumes from a saved 38-row conversation when a new page renumbers its last 32 rows',async()=>{
+  const show=growingClaude();
+  await show(1,38);
+  const opened=await show(22,32,32,0,6);
+  assert.equal(opened.messages.length,38);
+  const grown=await show(24,34,34,0,6);
+  assert.equal(grown.coverage,'complete');
+  assert.deepEqual(grown.messages.map(m=>m.content),Array.from({length:40},(_,i)=>'Row '+(i+1)));
+});
