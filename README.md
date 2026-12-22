@@ -1,22 +1,22 @@
 # orgmem Capture
 
-> Save and archive your AI chat conversations locally. Never lose a chat again.
+> Save and archive your AI chat conversations locally. Check coverage before relying on a capture.
 
 A lightweight Chrome and Firefox extension that automatically captures conversations from major AI platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok) and stores them locally in your browser. No cloud upload. No third parties. No tracking.
 
 ## Features
 
-- **Automatic capture** — Conversations are recorded as you chat, no manual action required.
-- **Multi-platform** — Works out of the box on ChatGPT, Claude, DeepSeek, Gemini, and Grok.
-- **Custom domains** — Add any AI platform you want to capture.
-- **Universal extractor** — Falls back to a copy-button-based detector on unknown platforms, so it works on most chat UIs without configuration.
-- **Local-only storage** — All data stays in `chrome.storage.local` on your device.
-- **Configurable storage limit** — 5, 10, 25, 50 MB or unlimited.
-- **Two strategies on limit** — pause capturing (safe, default) or auto-delete oldest captures.
-- **Global on/off toggle** — pause everything with one click.
-- **JSON export** — download all captures as a single JSON file.
-- **Formatting kept** — replies are saved as Markdown, so code blocks, lists, tables, headings, bold, italic, links and math survive.
-- **Full user control** — remove any platform from the list at any time, restore defaults with one click.
+- **Automatic capture** -- Conversations are recorded as you chat, no manual action required.
+- **Multi-platform** -- Works out of the box on ChatGPT, Claude, DeepSeek, Gemini, and Grok.
+- **Custom domains** -- Add any AI platform you want to capture.
+- **Universal extractor** -- Falls back to a copy-button-based detector on unknown platforms, so it works on most chat UIs without configuration.
+- **Local-only storage** -- All data stays in `chrome.storage.local` on your device.
+- **Configurable storage limit** -- 5, 10, 25, 50 MB or unlimited.
+- **Two strategies on limit** -- pause capturing (safe, default) or auto-delete oldest captures.
+- **Global on/off toggle** -- pause everything with one click.
+- **JSON export** -- download all captures as a single JSON file.
+- **Formatting kept** -- replies are saved as Markdown, so code blocks, lists, tables, headings, bold, italic, links and math survive.
+- **Full user control** -- remove any platform from the list at any time, restore defaults with one click.
 
 ## Privacy
 
@@ -69,9 +69,21 @@ After installation:
 1. Click the extension icon to open the popup.
 2. Click the gear icon to open settings.
 3. Enable the AI platforms you want to capture from.
-4. Your browser will ask for permission for each domain — allow it.
+4. Your browser will ask for permission for each domain -- allow it.
 5. Visit any enabled AI platform and chat normally. Captures happen automatically.
 6. Open the popup to view captures, see statistics, export, or clear.
+
+## Checking older messages
+
+Ordinary capture reads the mounted conversation without moving the viewport. A page can unload earlier turns. Read the coverage shown next to each chat in the popup.
+
+- **Partial** means the available view could not establish both ends or a response was still missing. For ChatGPT, disjoint runs stay separate until an overlapping view connects them. Only the main run is in `messages`. The optional `fragments` field holds the other runs for recovery.
+- **Complete** means the extension saw a paired, bounded view of the displayed branch. For Claude it checks transcript positions and the advertised total. For a long ChatGPT chat it checks overlap and waits for the top to stop moving. A site can still hide content or load it late. This is a browser observation, without independent provider confirmation.
+- **Conflict** means the views disagree. Review the current branch before replacing the snapshot. **Unverified** includes older exports and platforms without coverage checks.
+
+For a long ChatGPT or Claude thread, export a backup first. Open the conversation, let it finish responding, and click **Capture full chat**. This action scrolls the active page. It can take minutes. Keep the tab visible. Using the mouse wheel, typing or clicking the page cancels the pass. A completed pass replaces the local record with the displayed branch. If it stops, retry when the page is ready. For important archives, compare with a provider export.
+
+A fresh ChatGPT thread can retain a temporary target while acquiring a URL. The extension binds it once to that address after a new chat transition. If the site changes its layout and no record appears, open the conversation directly in a fresh tab and check it again.
 
 ## Export format
 
@@ -81,6 +93,8 @@ Export JSON in the popup downloads one array with a record per chat:
 [
   {
     "platform": "claude",
+    "schemaVersion": 2,
+    "coverage": "complete",
     "url": "https://claude.ai/chat/0b1c2d3e-...",
     "title": "Listing files",
     "conversationId": "0b1c2d3e-...",
@@ -122,5 +136,5 @@ generate-icons.sh Script to regenerate PNG icons from icon.svg
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT -- see [LICENSE](LICENSE).
 

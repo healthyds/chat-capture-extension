@@ -86,7 +86,7 @@ async function loadCaptures() {
           <span class="time">${date}</span>
         </div>
         <div class="messages-count">
-          <strong>${u}</strong> User · <strong>${a}</strong> Assistant
+          <strong>${u}</strong> User · <strong>${a}</strong> Assistant · ${escapeHtml(c.coverage || "unverified")}
         </div>
         <div class="url">${escapeHtml(c.title || c.url)}</div>
       </div>
@@ -96,6 +96,25 @@ async function loadCaptures() {
 
 document.getElementById('settings').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
+});
+
+document.getElementById('captureFull').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  const status = document.getElementById('fullStatus');
+  button.disabled = true;
+  status.textContent = 'Reading this chat. Keep it visible. Scroll or type to stop.';
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const result = await chrome.tabs.sendMessage(tab.id, { type: 'CAPTURE_FULL_CHAT' });
+    status.textContent = result?.coverage === 'complete'
+      ? 'Saved ' + result.count + ' messages from this chat.'
+      : 'Could not verify the full chat. Check capture settings and retry when the page is ready.';
+    await loadCaptures();
+  } catch {
+    status.textContent = 'Enable capture for this site and reload a ChatGPT or Claude conversation.';
+  } finally {
+    button.disabled = false;
+  }
 });
 
 document.getElementById('export').addEventListener('click', async () => {

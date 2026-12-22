@@ -291,12 +291,12 @@
   </div>
   
   <div class="pause-banner" id="pauseBanner" style="display:none;">
-    Capturing paused — new chats are not being recorded
+    Capturing paused -- new chats are not being recorded
   </div>
   
   <div class="limit-banner" id="limitBanner" style="display:none;">
     <strong>Storage full.</strong><br>
-    Please export and clear data — or increase the limit in settings.
+    Please export and clear data -- or increase the limit in settings.
   </div>
   
   <div class="limit-banner" id="saveErrorBanner" style="display:none;">
@@ -311,6 +311,10 @@
     <div class="stat-item"><span>Domains</span> <strong id="activeDomains">0</strong></div>
   </div>
   
+  <div class="info-box">
+    <button id="captureFull">Capture full chat</button>
+    <span id="fullStatus" role="status">Scroll this ChatGPT or Claude chat to check older messages. A successful pass replaces the saved copy.</span>
+  </div>
   <div class="captures" id="captures"></div>
   
   <div class="actions">
