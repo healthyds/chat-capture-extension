@@ -33,7 +33,7 @@ function makeStorage(initial = {}, { failSetFor, noBytesInUse } = {}) {
   return storage;
 }
 
-function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, noBytesInUse, querySelectorAll } = {}) {
+function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor, noBytesInUse, querySelectorAll, configure } = {}) {
   const u = new URL(url);
   const storage = makeStorage(initialStorage, { failSetFor, noBytesInUse });
   const sent = [];
@@ -53,6 +53,7 @@ function loadContentScript(url, { initialStorage = {}, messages = [], failSetFor
       storage: { local: storage.local }
     }
   };
+  configure?.(context);
   vm.createContext(context);
   const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
   vm.runInContext(src, context);

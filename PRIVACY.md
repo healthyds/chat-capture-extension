@@ -22,16 +22,16 @@ This data is identical to what is already visible on the page and what you could
 **Nowhere except your own browser.** Specifically:
 
 - Data is stored in `chrome.storage.local`, which is scoped to your browser profile on your device.
-- The extension makes **no network requests** to any server.
+- Capture reads the rendered page locally. **Reopen chat** opens the provider's normal HTTPS conversation URL in a new tab when you click it. Your browser loads that page using the current profile. The extension makes no background requests for transcripts and sends no stored messages to the provider.
 - The extension has no analytics, no telemetry, and no tracking of any kind.
 - The developer has no access to your data and no way to see what you have captured.
 
 ## What Permissions the Extension Uses
 
-- **`storage`** – Required to save your captures locally.
-- **`scripting`** – Required to inject the capture script into the AI platforms you enable.
-- **`activeTab`** – Used to interact with the currently active tab when you open the popup.
-- **Host permissions for AI platforms** (`https://claude.ai/*`, `https://chatgpt.com/*`, etc.) – Optional and granted per domain. Only platforms you explicitly enable in settings will have permission to be read.
+- **`storage`** -- Required to save your captures locally.
+- **`scripting`** -- Required to inject the capture script into the AI platforms you enable.
+- **`activeTab`** -- Used to interact with the currently active tab when you open the popup.
+- **Host permissions for AI platforms** (`https://claude.ai/*`, `https://chatgpt.com/*`, etc.) -- Optional and granted per domain. Only platforms you explicitly enable in settings will have permission to be read.
 
 You can revoke any of these permissions at any time from your browser's extension settings or from the extension's options page.
 
@@ -51,7 +51,7 @@ orgmem Capture uses **no third-party services**, no external APIs, and no analyt
 
 ## Children's Privacy
 
-This extension does not knowingly collect data from anyone, including children, because it does not collect data in any meaningful sense — all data remains locally on the user's own device.
+This extension does not knowingly collect data from anyone, including children, because it does not collect data in any meaningful sense -- all data remains locally on the user's own device.
 
 ## Changes to this Policy
 
