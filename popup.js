@@ -8,11 +8,14 @@ function escapeHtml(value) {
 }
 
 
-// Construct links from the two supported providers and a permanent ID.
+// Construct links from the supported providers and a permanent ID.
 // Never navigate to an arbitrary URL from a stored or imported record.
 function recoveryUrl(c) {
   if (!/^[a-z0-9-]{8,128}$/i.test(c.conversationId || '') ||
       c.conversationId === 'local-chatgpt') return null;
+  if (c.platform === 'openevidence' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(c.conversationId)) {
+    return 'https://www.openevidence.com/ask/' + c.conversationId;
+  }
   const base = c.platform === 'claude' ? 'https://claude.ai/chat/' :
     c.platform === 'chatgpt' ? 'https://chatgpt.com/c/' : null;
   return base ? base + c.conversationId : null;
@@ -147,7 +150,7 @@ document.getElementById('captureFull').addEventListener('click', async (event) =
     }
     await loadCaptures();
   } catch {
-    status.textContent = 'Enable capture for this site and reload a ChatGPT or Claude conversation.';
+    status.textContent = 'Enable capture for this site and reload a ChatGPT, Claude or OpenEvidence conversation.';
   } finally {
     button.disabled = false;
   }

@@ -8,6 +8,7 @@ function escapeHtml(value) {
 }
 
 const PRESET_DOMAINS = [
+  { name: 'OpenEvidence', url: 'www.openevidence.com', pattern: 'https://www.openevidence.com/*' },
   { name: 'ChatGPT', url: 'chatgpt.com', pattern: 'https://chatgpt.com/*' },
   { name: 'Claude', url: 'claude.ai', pattern: 'https://claude.ai/*' },
   { name: 'DeepSeek', url: 'chat.deepseek.com', pattern: 'https://chat.deepseek.com/*' },
@@ -28,7 +29,7 @@ async function setHiddenPresets(list) {
 
 async function getCustomDomains() {
   const r = await chrome.storage.local.get('customDomains');
-  return r.customDomains || [];
+  return (r.customDomains || []).filter(d => d.url.toLowerCase() !== 'www.openevidence.com');
 }
 
 async function setCustomDomains(domains) {
@@ -314,7 +315,7 @@ document.getElementById('addCustomBtn').addEventListener('click', async () => {
   }
   
   const customs = await getCustomDomains();
-  if (customs.some(d => d.url === domain)) {
+  if ([...PRESET_DOMAINS, ...customs].some(d => d.url === domain.toLowerCase())) {
     alert('Domain already in list.');
     return;
   }

@@ -20,6 +20,7 @@
 
   function detectPlatform() {
     const host = window.location.hostname;
+    if (host === 'www.openevidence.com') return 'openevidence';
     if (host.includes('claude.ai')) return 'claude';
     if (host.includes('openai.com') || host.includes('chatgpt.com')) return 'chatgpt';
     if (host.includes('deepseek.com')) return 'deepseek';
@@ -674,6 +675,130 @@
     return messages;
   }
   
+
+
+
+
+  // OpenEvidence routes are single saved conversations. Require a settled,
+  // ordered render; never infer a prompt from the clipboard toolbar or title.
+  // A saved follow-up can receive a new /ask/ ID while older turn elements
+  // stay mounted. Require a new, completed turn and verify the retained
+  // history. A URL change alone is never evidence that the rows belong to it.
+  let lastEvidence;
+  function evidenceContinuation(previous, messages) {
+    if (!previous || !paired(previous) || !paired(messages) ||
+        messages.length !== previous.length + 2) return false;
+    return previous.every((before,i) => {
+      const after = messages[i];
+      if (before.role !== after.role) return false;
+      if (before.content === after.content) return true;
+      if (i !== previous.length-1) return false;
+      // A final paragraph may appear when the answer becomes a prior turn.
+      // Keep the earlier URL's snapshot exactly as delivered.
+      const sep = '\n\n### References\n\n';
+      const [a,refsA] = before.content.split(sep);
+      const [b,refsB] = after.content.split(sep);
+      return !!a && b.startsWith(a) && refsA === refsB;
+    });
+  }
+  const evidenceOwners = new WeakMap();
+  const evidenceEdits = new WeakSet();
+  if (PLATFORM === 'openevidence') {
+    document.addEventListener?.('input', event => {
+      // Edits to a saved question are drafts until a new turn mounts.
+      if (event.target.matches?.('[data-conversation-turn] textarea[data-testid="ask-input"]')) {
+        evidenceEdits.add(event.target);
+      }
+    }, true);
+  }
+
+  function openEvidenceView() {
+    const id = extractConversationId();
+    const empty = {messages:[]};
+    if (!id) return empty;
+    const visible = el => !el.closest('nav, aside, [hidden], [inert], [aria-hidden="true"], [contenteditable="true"], [role="dialog"]') &&
+      (!el.checkVisibility || el.checkVisibility({visibilityProperty:true}));
+    const messages = [];
+    function add(role, content) {
+      messages.push({role, content, index:messages.length, length:content.length});
+    }
+    const turns = Array.from(document.querySelectorAll('[data-conversation-turn]')).filter(visible);
+    let retained = false;
+    for (const [i,turn] of turns.entries()) {
+      const owner = evidenceOwners.get(turn);
+      if (owner && owner !== id) {
+        if (owner !== lastEvidence?.id || i === turns.length-1) return empty;
+        retained = true;
+      }
+      if (attr(turn,'data-index') !== String(i) || attr(turn,'data-conversation-turn') !== String(i)) return empty;
+      const questions = Array.from(turn.querySelectorAll('[data-testid="ask--query-bar"] textarea[data-testid="ask-input"]')).filter(visible);
+      if (questions.length !== 1) return empty;
+      const question = questions[0].value.trim();
+      if (!question || evidenceEdits.has(questions[0]) ||
+          question !== questions[0].defaultValue.trim()) return empty;
+      add('user',question);
+      const roots = Array.from(turn.querySelectorAll('[data-answer-rendered]')).filter(visible);
+      const root = roots[0];
+      const bodies = root && Array.from(root.querySelectorAll('article [data-article-body]')).filter(visible);
+      const ready = roots.length === 1 && attr(root,'data-answer-rendered') === 'true' &&
+        bodies.length === 1 && root.querySelector('[data-answer-end]') && root.querySelector('[data-answer-actions] button') &&
+        !root.querySelector('[aria-busy="true"], [data-is-streaming="true"]');
+      const answer = ready && evidenceMarkdown(bodies[0], root);
+      if (!answer) {
+        if (i !== turns.length - 1) return empty;
+        break;
+      }
+      add('assistant',answer);
+    }
+    if (retained && !evidenceContinuation(lastEvidence?.messages, messages)) return empty;
+    for (const turn of turns) evidenceOwners.set(turn,id);
+    if (paired(messages)) lastEvidence = {id,messages};
+    return {messages, complete:paired(messages)};
+  }
+
+  // Work on copies. Citation chips can show a publisher logo, a number
+  // or a title depending on viewport. Their number attributes are stable.
+  function evidenceMarkdown(body, root) {
+    const copy = body.cloneNode(true);
+    const cited = new Set();
+    for (const n of copy.querySelectorAll('[data-article-image-exclude], [data-slot="card"], [data-answer-actions], [hidden], [aria-hidden="true"], [inert], script, style, textarea, input')) n.remove();
+    for (const chip of copy.querySelectorAll('[data-citation-numbers]')) {
+      const raw = (attr(chip,'data-citation-numbers') || '').trim();
+      if (!/^\[\s*\d+(?:\s*[-–,]\s*\d+)*\s*\](?:\s*\[\d+(?:[-–,]\d+)*\])*$/.test(raw)) return '';
+      const numbers = raw.match(/\d+/g);
+      numbers.forEach(s => cited.add(Number(s)));
+      chip.replaceWith(raw);
+    }
+    function markdown(node) {
+      for (const link of node.querySelectorAll('a[href]')) {
+        try {
+          const href = new URL(attr(link,'href'), window.location.href);
+          if (href.protocol !== 'https:' || href.username || href.password || href.pathname.startsWith('/ask/')) {
+            link.removeAttribute('href');
+          } else link.setAttribute('href',href.origin+href.pathname);
+        } catch { link.removeAttribute('href'); }
+      }
+      return htmlToMarkdown(node).trim();
+    }
+    const answer = markdown(copy);
+    if (!answer) return '';
+    const refs = [];
+    for (const row of root.querySelectorAll('.brandable--references .brandable--reference-row')) {
+      const number = row.firstElementChild?.textContent.trim().match(/^\[?(\d+)[.\]]?$/);
+      const title = row.querySelector('.brandable--reference-title');
+      if (!number || Number(number[1]) !== refs.length+1 || !title) return '';
+      const label = markdown(title.cloneNode(true));
+      if (!label) return '';
+      const details = ['publication-info','authors'].map(name =>
+        row.querySelector('.brandable--reference-'+name)?.textContent.trim()).filter(Boolean);
+      refs.push(number[1]+'. '+[label,...details].join(' '));
+    }
+    // Missing reference rows can mean a collapsed or still loading list.
+    // Wait for the matching bibliography rather than exporting a broken citation.
+    if ([...cited].some(n => n < 1 || n > refs.length)) return '';
+    return refs.length ? answer+'\n\n### References\n\n'+refs.join('\n') : answer;
+  }
+
   function extractGenericMessages() {
     // Fallback for unknown domains
     const messages = [];
@@ -699,6 +824,7 @@
   function extractMessages() {
     // Platform-specific extractors are first-class citizens where available.
     // These have been tested and produce reliable role detection.
+    if (PLATFORM === 'openevidence') return openEvidenceView().messages;
     if (PLATFORM === 'claude') return extractClaudeMessages();
     if (PLATFORM === 'grok') return extractGrokMessages();
     if (PLATFORM === 'chatgpt') return extractChatGPTMessages();
@@ -755,7 +881,12 @@
   function conversationIdFromUrl(url, platform) {
     let path;
     try {
-      path = new URL(url).pathname;
+      const parsed = new URL(url);
+      path = parsed.pathname;
+      if (platform === 'openevidence') {
+        if (parsed.origin !== 'https://www.openevidence.com' || parsed.username || parsed.password) return null;
+        return /^\/ask\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/.exec(path)?.[1] || null;
+      }
     } catch (e) {
       return null;
     }
@@ -994,6 +1125,7 @@
   // Position metadata is evidence of order within this render, not a
   // persistent message ID. Never export a row number as a turn key.
   function view(early = false) {
+    if (PLATFORM === 'openevidence') return openEvidenceView();
     if (PLATFORM === 'claude') {
       const nodes = claudeNodes();
       // Claude inserts an empty assistant row before the first token.
@@ -1143,8 +1275,13 @@
     noteRoute();
     const info = getConversationInfo();
     const id = info.conversationId;
+    const evidence = PLATFORM === 'openevidence';
+    if (evidence) {
+      info.url = 'https://www.openevidence.com/ask/' + id;
+      info.title = 'OpenEvidence';
+    }
     const valid = () => isCurrent() && id === extractConversationId();
-    if (!id || (manual && !['chatgpt','claude'].includes(PLATFORM))) return;
+    if (!id || (manual && !['chatgpt','claude','openevidence'].includes(PLATFORM))) return;
     // Global pause check
     try {
       const r = await chrome.storage.local.get(['captureEnabled', 'storageLimitMB', 'limitBehavior', 'limitReached']);
@@ -1196,11 +1333,16 @@
     if (!manual && signature === lastSignature) return;
 
     const key = `capture_${id}_${PLATFORM}`;
-    const scoped = PLATFORM === 'chatgpt' || PLATFORM === 'claude';
+    const scoped = evidence || PLATFORM === 'chatgpt' || PLATFORM === 'claude';
     const stored = await chrome.storage.local.get([key, 'captureEnabled']);
     if (!valid() || stored.captureEnabled === false) return;
     const existing = stored[key];
     let messages = sample.messages;
+    if (evidence && existing) {
+      // Never overwrite a verified answer with a draft, another branch or a shorter window.
+      if (existing.messages.length > messages.length || existing.messages.some((m,i) =>
+        m.role !== messages[i].role || m.content !== messages[i].content)) return;
+    }
     let fragments = [];
     let coverage = sample.complete ? 'complete' : 'partial';
 

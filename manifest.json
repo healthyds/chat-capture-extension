@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "orgmem Capture",
-  "version": "1.1.0",
-  "description": "Save and archive your AI chat conversations locally. Supports ChatGPT, Claude, Gemini, DeepSeek or Grok again.",
+  "version": "1.2.0",
+  "description": "Save and archive your AI chat conversations locally. Supports ChatGPT, Claude, OpenEvidence, Gemini, DeepSeek and Grok.",
   "author": "healthyds",
   "homepage_url": "https://github.com/healthyds/chat-capture-extension",
   "icons": {
@@ -19,6 +19,7 @@
   ],
   "optional_host_permissions": [
     "https://claude.ai/*",
+    "https://www.openevidence.com/*",
     "https://chatgpt.com/*",
     "https://chat.deepseek.com/*",
     "https://gemini.google.com/*",

@@ -2,12 +2,12 @@
 
 > Save and archive your AI chat conversations locally. Check coverage before relying on a capture.
 
-A lightweight Chrome and Firefox extension that automatically captures conversations from major AI platforms (ChatGPT, Claude, DeepSeek, Gemini, Grok) and stores them locally in your browser. No cloud upload. No third parties. No tracking.
+A lightweight Chrome and Firefox extension that automatically captures conversations from major AI platforms (ChatGPT, Claude, OpenEvidence, DeepSeek, Gemini, Grok) and stores them locally in your browser. No cloud upload. No third parties. No tracking.
 
 ## Features
 
 - **Automatic capture** -- Conversations are recorded as you chat, no manual action required.
-- **Multi-platform** -- Works out of the box on ChatGPT, Claude, DeepSeek, Gemini, and Grok.
+- **Multi-platform** -- Works out of the box on ChatGPT, Claude, OpenEvidence, DeepSeek, Gemini, and Grok.
 - **Custom domains** -- Add any AI platform you want to capture.
 - **Universal extractor** -- Falls back to a copy-button-based detector on unknown platforms, so it works on most chat UIs without configuration.
 - **Local-only storage** -- All data stays in `chrome.storage.local` on your device.
@@ -88,6 +88,8 @@ Ordinary capture reads the mounted conversation without moving the viewport. A p
 `pendingSince` is the time the pending question was observed and `lastCompleteAt` is the last known complete local save. Earlier versions may lack these timestamps. The export confirmation lets you save a backup with incomplete chats.
 
 For a chat that was open from the beginning, let the last reply finish and allow a few seconds for the local save. Check the count and final reply before relying on the export. A chat first opened after it grew long can be missing its beginning. A fresh profile cannot automatically reconstruct messages it never saw.
+
+For OpenEvidence, enable www.openevidence.com and open a saved /ask/ conversation. Expand the References sections and let the answer finish. The extension reads submitted questions from numbered turns and saves citations with each answer. The free-standing draft field and suggested follow-ups are excluded. **Capture full chat** rechecks the loaded turns. Reopen the saved page if a question was edited or the site reused rows when you switched chats. Older custom-domain records remain separate and may lack the prompt.
 
 For a long ChatGPT or Claude thread, export a backup first. Open the conversation, let it finish responding, and click **Capture full chat**. This action scrolls the active page. It can take minutes. Keep the tab visible. Using the mouse wheel, typing or clicking the page cancels the pass. A completed pass replaces the local record with the displayed branch. If it stops, retry when the page is ready. For important archives, compare with a provider export.
 
