@@ -486,6 +486,7 @@ test('Claude full sweep can use sparse windows with two overlapping prepends',as
 
 test('A tall Claude reply leaves one confirmed answer at the local end',async()=>{
   const show=growingClaude();
+  await show(1,94); // A known start before the exact page boundary.
   await show(1,96);
   await show(29,38,38,0,58);
   const prompt=await show(38,39,40,0,58);
@@ -498,10 +499,91 @@ test('A tall Claude reply leaves one confirmed answer at the local end',async()=
 
 test('One overlapping answer on a different Claude page cannot close a gap',async()=>{
   const show=growingClaude();
+  await show(1,94); // A known start before the exact page boundary.
   await show(1,96);
   const d=await show(38,40,40,0,58);
   assert.equal(d.coverage,'partial');
   assert.equal(d.messages.length,96);
   assert.equal(d.unplaced.length,1);
   assert.equal(d.unplaced[0].at(-1).content,'Row 98');
+});
+
+function boundaryClaude() {
+  let root;
+  const env=loadContentScript('https://claude.ai/chat/aaaaaaaa',{
+    querySelectorAll:s=>root.querySelectorAll(s)
+  });
+  const mount=(count,changed=false)=>{
+    root=parse('<main data-conv-id="aaaaaaaa">'+Array.from({length:count},(_,i)=>
+      '<article aria-posinset="'+(i+1)+'" aria-setsize="'+count+'"><div data-testid="'+
+      (i%2?'assistant':'user')+'-message">'+(changed && !i?'Edit ':'Row ')+(i+1)+'</div></article>'
+    ).join('')+'</main>');
+  };
+  return {mount,save:env.debug.capture,get:()=>env.storage.capture_aaaaaaaa_claude};
+}
+
+for(const n of [32,64,96]) test('Claude requires evidence at '+n+' rows, including on a full mount',async()=>{
+  const {mount,save,get}=boundaryClaude();
+  mount(n);
+  await save();
+  assert.equal(get().coverage,'partial');
+  assert.equal(get().claudeRows.uncertain,true);
+  const blocked=await save(true);
+  assert.equal(blocked.reason,'boundary');
+  assert.equal(blocked.count,n);
+  assert.equal(get().coverage,'partial');
+  await save(true,false,blocked);
+  assert.equal(get().coverage,'complete');
+  assert.equal(get().claudeRows.startProof,true);
+  assert.equal((await save(true)).coverage,'complete');
+  mount(n+2);
+  await save();
+  assert.equal(get().coverage,'complete');
+});
+
+test('A Claude confirmation is specific to the first prompt, count and ID',async()=>{
+  const {mount,save,get}=boundaryClaude();
+  mount(32);
+  const blocked=await save(true);
+  await save(true,false,{...blocked,id:'bbbbbbbb'});
+  assert.equal(get(),undefined);
+  mount(32,true);
+  assert.equal((await save(true,false,blocked)).reason,'changed');
+  for(const size of [34,64]){
+    mount(size);
+    assert.equal((await save(true,false,blocked)).reason,'changed');
+  }
+  assert.equal(get(),undefined);
+});
+
+test('Adding a new turn to an unverified Claude page does not prove its beginning',async()=>{
+  const {mount,save,get}=boundaryClaude();
+  mount(32);
+  await save();
+  mount(34);
+  await save();
+  assert.equal(get().coverage,'partial');
+  assert.equal((await save(true)).reason,'boundary');
+});
+
+test('A shorter Claude mount cannot replace previously verified history',async()=>{
+  const {mount,save,get}=boundaryClaude();
+  mount(62);
+  await save(true);
+  const before=get();
+  for(const n of [32,20]){
+    mount(n);
+    await save();
+    assert.equal((await save(true)).reason,'shorter');
+    assert.deepEqual(get(),before);
+  }
+});
+
+test('An older page-sized complete record does not provide its own start proof',async()=>{
+  const {mount,save,get}=boundaryClaude();
+  mount(32);
+  await save();
+  get().coverage='complete';
+  delete get().claudeRows;
+  assert.equal((await save(true)).reason,'boundary');
 });

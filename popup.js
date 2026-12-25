@@ -28,6 +28,7 @@ function needsReview(c) {
 function warning(c) {
   if (!needsReview(c)) return '';
   const why = c.coverage === 'conflict' ? 'Conflicting messages. Review the current branch.' :
+    c.claudeRows?.uncertain ? 'Earlier messages may be missing. Capture the full chat.' :
     c.unplaced?.length || c.fragments?.length ? 'History gap. Check the latest reply and capture the full chat.' :
     c.pendingSince ? 'Reply pending. Return to this chat before exporting.' :
     'Partial history. Check the beginning and end.';
@@ -137,9 +138,23 @@ document.getElementById('captureFull').addEventListener('click', async (event) =
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const before = await chrome.tabs.sendMessage(tab.id, {type:'CAPTURE_STATUS'});
-    const result = await chrome.tabs.sendMessage(tab.id, { type: 'CAPTURE_FULL_CHAT' });
+    let result = await chrome.tabs.sendMessage(tab.id, { type: 'CAPTURE_FULL_CHAT' });
+    if (result?.reason === 'boundary' && result.id === before?.id) {
+      // Ask only for an ambiguous page. Re-read it before saving, bound
+      // to this conversation, the exact first prompt and the message count.
+      const preview = result.first.slice(0,240) + (result.first.length > 240 ? '…' : '');
+      if (confirm('Claude loaded ' + result.count + ' messages. Older messages may be missing.\n\n' +
+          'Is this the original first question? Choose Cancel if unsure.\n\n' + preview)) {
+        status.textContent = 'Rechecking the confirmed beginning…';
+        result = await chrome.tabs.sendMessage(tab.id,{type:'CAPTURE_FULL_CHAT',confirmation:result});
+      }
+    }
     if (result?.coverage === 'complete') {
       status.textContent = 'Verified and saved ' + result.count + ' messages.';
+    } else if (result?.reason === 'changed') {
+      status.textContent = 'The chat changed during confirmation. Check the beginning and try again.';
+    } else if (result?.reason === 'boundary' || result?.reason === 'shorter') {
+      status.textContent = 'Could not verify the beginning. Earlier messages may be missing. Previous save kept.';
     } else {
       status.textContent = 'Full pass stopped. Checking the latest save…';
       await new Promise(resolve => setTimeout(resolve, 3200));

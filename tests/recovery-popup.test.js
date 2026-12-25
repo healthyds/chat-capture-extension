@@ -57,3 +57,20 @@ test('Manual failure reports passive recovery separately',async()=>{
   assert.match(button('fullStatus').textContent,/Full pass stopped. Passive capture saved 84/);
   assert.equal(b.disabled,false);
 });
+
+for(const yes of [false,true]) test('Claude start confirmation, user accepts = '+yes,async()=>{
+  const {context,button,warnings}=popup([],yes);
+  const blocked={reason:'boundary',id:'aaaaaaaa',count:32,first:'Original question?'};
+  let calls=0;
+  context.chrome.tabs.sendMessage=async(id,m)=>{
+    if(m.type==='CAPTURE_STATUS')return {id:blocked.id};
+    if(!calls++)return blocked;
+    assert.equal(m.confirmation,blocked);
+    return {coverage:'complete',count:32};
+  };
+  const b=button('captureFull');
+  await b.click({currentTarget:b});
+  assert.equal(calls,yes?2:1);
+  assert.match(warnings[0],/Original question/);
+  assert.match(button('fullStatus').textContent,yes?/Verified and saved 32/:/Previous save kept/);
+});

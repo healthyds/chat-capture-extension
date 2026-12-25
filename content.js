@@ -32,8 +32,8 @@
   // === MARKDOWN ===
   //
   // Replies are saved as Markdown, so code blocks, lists, tables, headings,
-  // bold, italic, links and math survive. User messages keep their plain
-  // text as typed (innerText), since chat sites show them unformatted.
+  // bold, italic, links and math survive. Prefer plain prompt text unless
+  // Claude rendered a code block or numbered list as structured HTML.
 
   const BLOCK_TAGS = new Set([
     'P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'HEADER', 'FOOTER', 'ASIDE', 'NAV',
@@ -66,8 +66,12 @@
     if (attr(el, 'hidden') !== null || attr(el, 'aria-hidden') === 'true') return true;
     if (attr(el, 'role') === 'button') return true;
     if (HIDDEN_CLASS.test(classOf(el))) return true;
-    // Not shown on the page (display: none and the like). Chrome only.
-    if (typeof el.checkVisibility === 'function' && el.isConnected && !el.checkVisibility()) return true;
+    if (typeof el.checkVisibility === 'function' && el.isConnected && !el.checkVisibility()) {
+      // A display:contents wrapper has no box even when all its tokens render.
+      // Continue the normal per-child checks. Never fall back to raw textContent.
+      if (PLATFORM !== 'claude' || typeof getComputedStyle !== 'function' ||
+          getComputedStyle(el).display !== 'contents') return true;
+    }
     return false;
   }
 
@@ -92,7 +96,7 @@
   }
   const isDisplayMath = (el) => /(^|\s)(katex-display|math-block)(\s|$)/.test(classOf(el));
 
-  function htmlToMarkdown(root) {
+  function htmlToMarkdown(root, state) {
     const blockCache = new Map();
 
     function hasBlock(el) {
@@ -149,6 +153,7 @@
     function codeBlock(pre, label) {
       const code = findAll(pre, 'CODE')[0];
       const text = codeText(code || pre);
+      if (state && !text.trim()) state.unreadableCode = true;
       const lang = langFrom(code) || langFrom(pre) || label || '';
       const f = fence(text, '`');
       return `${f}${lang.toLowerCase()}\n${text}\n${f}`;
@@ -324,11 +329,11 @@
 
   // A reply's text as Markdown. Falls back to innerText for anything that
   // isn't a real page element, or when the conversion finds nothing.
-  function replyText(el) {
+  function replyText(el, state) {
     if (!el) return '';
     if (!el.childNodes) return el.innerText || '';
     try {
-      return htmlToMarkdown(el) || el.innerText || '';
+      return htmlToMarkdown(el, state) || el.innerText || '';
     } catch (e) {
       log('Markdown conversion failed, saving plain text:', e);
       return el.innerText || '';
@@ -505,13 +510,15 @@
     return nodes.filter(el => !el.parentElement?.closest(CLAUDE_BLOCKS));
   }
 
-  function extractClaudeMessages(nodes = claudeNodes()) {
+  function extractClaudeMessages(nodes = claudeNodes(), state = {}) {
     const messages = [];
     for (const el of nodes) {
       const user = el.matches(USER);
       const words = Array.from(el.querySelectorAll('[data-reply-words]')).filter(activeMessage);
-      const content = (user ? el.innerText : words.length
-        ? words.map(replyText).join('\n\n') : replyText(el))?.trim();
+      // innerText loses list counters, code fences and language labels.
+      const plain = user && !el.querySelector?.('pre, ol, [data-code-block]');
+      const content = (plain ? el.innerText : !user && words.length
+        ? words.map(node => replyText(node, state)).join('\n\n') : replyText(el, state))?.trim();
       if (!content) continue;
       messages.push({ role: user ? 'user' : 'assistant', content, index: messages.length, length: content.length });
     }
@@ -1002,6 +1009,22 @@
       run.every((item,j) => messages[i+j].role === item.role && messages[i+j].content === item.content));
   }
 
+  // Claude advertises a full page of 32 even when the beginning is missing.
+  // A timer, or all those rows being mounted, is not evidence of a beginning.
+  const pageBoundary = n => n > 0 && n % 32 === 0;
+  function trustedStart(record) {
+    if (!record || record.claudeRows?.uncertain) return false;
+    if (pageBoundary(record.messages.length)) return record.claudeRows?.startProof === true;
+    return record.claudeRows?.verified === true || record.coverage === 'complete';
+  }
+
+  function matchesStart(record, messages) {
+    if (!trustedStart(record) || record.messages.length < 2 ||
+        record.messages.length > messages.length) return false;
+    return record.messages.every((m,i) => m.role === messages[i].role && m.content === messages[i].content) &&
+      !containsRun(messages.slice(1),record.messages);
+  }
+
   // Claude recycles transcript rows. Use positions only within the same
   // conversation and require matching text and roles in the overlap.
   // A turn can start off screen, leaving its answer as the first visible row.
@@ -1014,7 +1037,7 @@
     // On reopen, the site may number just the last page from 1. Only
     // translate those numbers when a unique, exact overlap connects it to
     // the stored prefix. Repeated or edited text is not an anchor.
-    const anchored = existing?.coverage === 'complete' || existing?.claudeRows?.verified;
+    const anchored = trustedStart(existing);
     const previous = existing?.messages;
     if (anchored && !sample.complete && start <= previous.length) {
       const agrees = offset => sample.messages.every((m,i) => {
@@ -1055,6 +1078,7 @@
         }
       }
     }
+    if (sample.complete && previous?.length > sample.messages.length) return null;
     let incoming = { start, messages: sample.messages };
     const runs = [];
     if (existing && !sample.complete) {
@@ -1103,12 +1127,17 @@
     runs.push(incoming);
     runs.sort((a,b) => a.start - b.start);
     const messages = runs[0].messages;
-    const verified = runs[0].start === 1 && (!!anchored || !sample.scroller);
+    const uncertain = !anchored && (pageBoundary(total) || !!existing?.claudeRows?.uncertain ||
+      pageBoundary(existing?.claudeRows?.total));
+    const verified = runs[0].start === 1 && (anchored || (!uncertain && !sample.scroller));
     // A new observation of the old prefix cannot dismiss a newer tail.
     const unplaced = (existing?.unplaced || []).filter(run => !containsRun(messages,run));
     const complete = !unplaced.length && verified && runs.length === 1 && messages.length === total && paired(messages);
     return { messages, unplaced, fragments:runs.slice(1).map(run => run.messages),
-      coverage:complete ? 'complete' : 'partial', claudeRows:{starts:runs.map(run=>run.start),total,verified} };
+      coverage:complete ? 'complete' : 'partial',
+      claudeRows:{starts:runs.map(run=>run.start),total,verified,
+        ...(verified && pageBoundary(messages.length) ? {startProof:true} : {}),
+        ...(uncertain ? {uncertain:true} : {})} };
   }
 
   const paired = messages => messages.length > 0 && messages.length % 2 === 0 &&
@@ -1135,7 +1164,11 @@
         !!last?.closest?.('[data-is-streaming="true"]');
       if (last?.matches(REPLY) && (streaming || !last.innerText?.trim())) nodes.pop();
       else if (early && last?.matches(REPLY)) return {messages:[]};
-      const messages = extractClaudeMessages(nodes);
+      const state = {};
+      const messages = extractClaudeMessages(nodes, state);
+      // An empty code shell may still be mounting. Keep the previous save
+      // intact. A running manual sweep will resample this scroll position.
+      if (state.unreadableCode) return {messages:[]};
       const rows = nodes.map(n => n.closest('[aria-posinset]'));
       const total = Number(rows[0]?.getAttribute('aria-setsize'));
       const start = Number(rows[0]?.getAttribute('aria-posinset'));
@@ -1167,7 +1200,7 @@
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   // Manual only. Start at the newest end. Prepending older turns can move
   // scrollTop away from zero, so wait at the boundary and sample again.
-  async function fullView(id, initial) {
+  async function fullView(id, initial, confirmed) {
     const scroller = initial.scroller || findScroller(initial.node);
     if (initial.complete || !scroller) return initial.complete ? initial : null;
     const reverse = getComputedStyle(scroller).flexDirection === 'column-reverse';
@@ -1183,26 +1216,36 @@
       id === extractConversationId();
     events.forEach(e => window.addEventListener(e, stop, { capture: true, passive: true }));
     let rows = new Map();
-    let messages = [], total, bottomReached = false;
+    let messages = [], total, bottomReached = false, prepended = false;
     try {
       scroller.scrollTop = bottom();
       for (let step = 0; step < 1000 && valid(); step++) {
         let previous, same = 0, snapshot;
-        for (let attempt = 0; attempt < 50; attempt++) {
-          await delay(200);
+        const claude = PLATFORM === 'claude';
+        // Four matching observations per step. Use the slower cadence at
+        // the top, where an older page may arrive well after scrolling stops.
+        for (let waited = 0; waited < (claude ? 16000 : 10000);) {
+          const ms = claude && Math.abs(scroller.scrollTop - top()) > 2 ? 50 : 200;
+          await delay(ms);
+          waited += ms;
           if (!valid()) return null;
           const sample = view();
           // A page prepend can recycle rows in several passes. Wait for
           // a consistent index set, including sparse windows at the top.
-          if (PLATFORM === 'claude' && (!sample.indexed || sample.total < total)) continue;
+          if (claude && (!sample.indexed || sample.total < (total || initial.total) ||
+              sample.streaming || !sample.node || !scroller.contains(sample.node))) {
+            previous = undefined;
+            same = 0;
+            continue;
+          }
           const position = Math.round(scroller.scrollTop);
           const signature = JSON.stringify([position, extent(), sample.positions, sample.total, sample.messages]);
           same = signature === previous ? same + 1 : 0;
           previous = signature;
           if (sample.streaming || !sample.node || !scroller.contains(sample.node)) continue;
           const atTop = Math.abs(position - top()) <= 2;
-          const boundary = PLATFORM === 'claude' && sample.total % 32 === 0;
-          if (same >= (atTop ? (boundary ? 22 : 10) : 3)) { snapshot = sample; break; }
+          const boundary = claude && pageBoundary(sample.total) && !confirmed;
+          if (same >= (atTop ? (boundary ? 59 : 10) : 3)) { snapshot = sample; break; }
         }
         if (!snapshot || !valid()) return null;
         if (!bottomReached) {
@@ -1233,6 +1276,7 @@
             }
             if (common < 2) return null;
             rows = moved;
+            prepended = true;
           }
           total = snapshot.total;
           for (const [slot,m] of bySlot) {
@@ -1246,7 +1290,7 @@
             if (rows.size !== total) return null;
             messages = Array.from({length:total}, (_,index) => ({ ...rows.get(index+1), index }));
           } else if (snapshot.root.querySelector('[data-virtualized-turns-above="true"]')) return null;
-          return paired(messages) ? { messages, complete: true } : null;
+          return paired(messages) ? { messages, complete: true, prepended } : null;
         }
         const next = Math.max(top(), scroller.scrollTop - Math.max(1, Math.floor(scroller.clientHeight * 0.65)));
         scroller.scrollTop = next;
@@ -1259,11 +1303,11 @@
   }
 
   let busy = false;
-  async function captureAndStore(manual = false, early = false) {
+  async function captureAndStore(manual = false, early = false, confirmation) {
     if (!isCurrent() || busy) return;
     busy = true;
     try {
-      return await saveView(manual === true, early);
+      return await saveView(manual === true, early, confirmation);
     } catch (error) {
       if (isCurrent()) await reportSaveError(error);
     } finally {
@@ -1271,7 +1315,7 @@
     }
   }
 
-  async function saveView(manual, early) {
+  async function saveView(manual, early, confirmation) {
     noteRoute();
     const info = getConversationInfo();
     const id = info.conversationId;
@@ -1327,7 +1371,8 @@
       initial.complete = false;
     }
     if ((early || initial.streaming) && initial.messages.at(-1)?.role !== 'user') return;
-    const sample = manual ? await fullView(id, initial) : initial;
+    if (confirmation && (PLATFORM !== 'claude' || confirmation.id !== id)) return;
+    const sample = manual ? await fullView(id, initial, confirmation) : initial;
     if (!sample || !valid()) return;
     const signature = JSON.stringify([id, sample.complete, sample.start, sample.total, sample.messages]);
     if (!manual && signature === lastSignature) return;
@@ -1349,12 +1394,30 @@
     let claudeRows, unplaced;
     if (manual && existing?.pendingSince && existing.messages.at(-1)?.role === 'user' &&
         !containsRun(sample.messages,[existing.messages.at(-1)])) return;
-    if (manual && PLATFORM === 'claude' && existing &&
-        (sample.messages.length < existing.messages.length ||
-         existing.unplaced?.some(run => !containsRun(sample.messages,run)))) return;
+    if (manual && PLATFORM === 'claude') {
+      // Read the saved state again after scrolling. Never replace a longer
+      // record, a known larger row count, or an unplaced tail with a subset.
+      if (messages.length < Math.max(existing?.messages.length || 0,existing?.claudeRows?.total || 0) ||
+          existing?.unplaced?.some(run => !containsRun(messages,run))) {
+        return {reason:'shorter', count:messages.length};
+      }
+      const uncertain = pageBoundary(messages.length) ||
+        (!sample.prepended && (existing?.claudeRows?.uncertain || pageBoundary(initial.total)));
+      const first = messages[0].content;
+      if (confirmation && (confirmation.count !== messages.length || confirmation.first !== first)) {
+        return {reason:'changed'};
+      }
+      if (!confirmation && uncertain && !matchesStart(existing,messages)) {
+        return {reason:'boundary', id, count:messages.length, first};
+      }
+      claudeRows = {starts:[1],total:messages.length,verified:true,startProof:true};
+    }
     let startVerified = false;
     if (!manual && existing?.coverage === 'conflict') return;
     if (PLATFORM === 'claude' && !manual && sample.ordered) {
+      if (sample.complete && (pageBoundary(sample.total) || existing?.claudeRows?.uncertain)) {
+        sample.complete = false;
+      }
       const result = joinClaudeRows(existing, sample);
       if (!result) return;
       ({messages, fragments, coverage, claudeRows, unplaced} = result);
@@ -1536,7 +1599,7 @@
       return true;
     }
     if (message.type !== 'CAPTURE_FULL_CHAT') return;
-    captureAndStore(true).then(result => respond(result || null), () => respond(null));
+    captureAndStore(true, false, message.confirmation).then(result => respond(result || null), () => respond(null));
     return true;
   });
 
